@@ -476,6 +476,27 @@ denoiser in every seed, and it stays below every network as the training set gro
 % n = 16 ... 256, energy below window/MLP/transformer 8/8 seeds at every n (BiGRU, appendix network: 7/8 at n >= 128);
 % free4 below energy at n = 16 in 7/8 seeds (medians 0.2509 vs 0.2518), the two within 0.4% at every n.
 
+\subsection{Sequences of frames}
+\label{sec:video}
+
+Video diffusion models learn the law of a whole clip with one large network, a U-Net over space and time or a
+transformer over the frames. When the frames form a first-order chain in a small state, only the one-step kernel has to
+be learned, and BP turns it into the score of a noisy clip of any length. We test this on four sequences of states: a
+synthetic chain in two dimensions, whose exact score is known; the two backbone dihedral angles of alanine dipeptide in
+molecular dynamics \cite{nuske2017markov,wehmeyer2018time}; the DNA hairpin of \cref{sec:hairpin}; and the phase of
+colloidal particles in a periodic optical potential, tracked by video microscopy \cite{rusch2025intermediate}. The
+kernel is a small neural network with a few thousand parameters, learned by maximum likelihood from the training clips
+(on the hairpin, on the hidden chain, as in \cref{sec:hairpin}). It is the most accurate denoiser on all four sequences
+at every training-set size we tried, from 16 to thousands of clips, by a clear margin when clips are few; on the
+synthetic chain it is within a fraction of a percent of the exact score, while a U-Net with over a hundred times more
+parameters is still about a percent away after thousands of clips. Trained on clips of 32 frames and tested on clips of
+96, it remains the most accurate on all four sequences, while the transformers degrade, by up to a factor of five with
+the absolute positions of video diffusion transformers (\cref{app:video}).
+% src: research worktree msd-e106, E106 (frozen 2 Dec 2026; tools/core/read_e106.py: G1-G4 pass, P1 P3 P4 confirmed, P2
+% falsified on the colloid only: kernel/lmmse ratio +4% to +7.6% from 32 to 96 frames, still the lowest model there);
+% tools/paper_figs/tab_e106.py. Kernel 4,481 (1-D) / 4,673 (2-D) parameters, U-Net 744k; synth kernel/oracle 1.002 at
+% n = 256, U-Net 1.011 at n = 4096; tfm_abs length change +33% to +408%, tfm_rel +11% to +123%, U-Net -3% to +9%.
+
 \section{Discussion}
 \label{sec:discussion}
 
@@ -487,7 +508,7 @@ kernel removes the need to choose a parametric family to estimate the Kernel, an
 \paragraph{What this suggests for diffusion models.} If the data is first-order Markov, do not learn the score; learn the kernel and use BP to get the score.
 
 \paragraph{Limits.} The Markov order has to be known: on pairs of sites a grid step costs $O(N_g^3)$ instead of
-$O(N_g^2)$. Each site carries one number here; a state with $d$ numbers needs a grid of $N_g^d$ points. The graph must be
+$O(N_g^2)$. Each site carries one or two numbers here; a state with $d$ numbers needs a grid of $N_g^d$ points. The graph must be
 a tree, and the grid limits how small $t$ can be. When the data are only approximately first-order, as
 calcium imaging recordings \cite{berens2018community}, the first-order kernel is misspecified: it is the most accurate
 denoiser on most datasets when traces are few, and networks overtake it as data grow (\cref{app:calcium}). Richer latent chains are the
@@ -1085,14 +1106,25 @@ training window, while every network is above it. From $n=64$ to 512 the kernels
 by 6\% and the BiGRU by 10\%: the transformer overtakes the kernels at $n=64$, the BiGRU at $n=128$, and at $n=512$
 both are about 8\% below them. This is the misspecified kernel of \cref{sec:nonmarkov}: it learns the best first-order
 chain from few windows and stops there, while the networks, which are not limited to first order, keep learning.
-Fluorescence is first order only approximately, and one kernel serves all the neurons of a dataset. Adding the second
-lag does not close the gap: a second-order chain with a mixture kernel, learned by EM through BP on pairs as in
+Fluorescence is first order only approximately, and one kernel serves all the neurons of a dataset. Synthetic calcium
+chains with an exact score, with one departure from first order added at a time, show which ones matter. On the base
+chain the first-order kernel is the most accurate model in every seed at every training-set size, from 32 to 2{,}048
+sequences; with slower decay, still a first-order chain, it is the most accurate in every seed from 128 sequences on,
+and with saturation of the indicator in every seed up to 128 sequences and in most at 512. A rise over several frames or
+bursts of spikes, both of which make the chain second order, leave it on a floor that more data do not lower, and the
+BiGRU is then the most accurate model from 128 sequences on. On the recordings, adding the second lag does not close the
+gap: a second-order chain with a mixture kernel, learned by EM through BP on pairs as in
 \cref{app:nonmarkov}, is below the same kernel without the second lag in only 2 of the 10 datasets at $n=512$, and
 below the BiGRU in none. What the networks exploit is therefore not a second lag; richer latent chains are the natural
 next step (\cref{sec:discussion}).
 % src: research repo E96 (frozen 26 Nov 2026; tools/core/read_e96.py: G1 ok, G2 one free4 cell missing; P2 P3
 % confirmed, P1 P4 falsified); tools/paper_figs/tab_real.py (median ratios, kernel-lowest counts); E97 (frozen 29-30 Nov
 % 2026; read_e97.py: G2 ok, P1-P4 falsified; pair < pair0 in datasets 4, 7 at n = 512; pair < bigru in none)
+% E99 (synthetic calcium ladder, frozen 3 Dec 2026; read_e99.py G2 formally failed, but tools/core/e99_dsm.py shows 23/24
+% R0 energy fits bit-identical to E84's, the gap being the seed-free test bundle of amendment A2) in the excess DSM loss
+% (tools/core/e99_dsm.py, research commit ca53172): energy lowest 8/8 seeds at every n on R0; R1 8/8 from n = 128; R4 8/8 at n = 32, 128,
+% 5/8 at 512, 3/8 at 2048; R2 and R5 bias floor (2048/512 ratio 0.98, 0.97), bigru lowest 8/8 from n = 128. The pair-state
+% kernel of E99 is not cited (floors on R2/R5, possibly its 141-point pair grid).
 
 \begin{table}[!htbp]
   \caption{Calcium imaging, the ten Spikefinder datasets: test DSM loss divided by that of the dataset's best linear
@@ -1106,5 +1138,64 @@ next step (\cref{sec:discussion}).
   \input{figures/draft-dec05/tab_calcium_dsm.tex}
   % src: tools/paper_figs/tab_real.py on outputs/hpc_E96_{kern_a,kern_b,nets,ref} (E96, frozen 26 Nov 2026)
 \end{table}
+
+\section{Sequences of frames}
+\label{app:video}
+
+\paragraph{Data.} The synthetic chain is $\mathbf z_{k+1}=\rho R_\theta\mathbf z_k+b\,\boldsymbol\varepsilon_k$ in two
+dimensions, with $R_\theta$ the rotation by $\theta=0.35$\,rad, $\rho=0.93$, $b=0.25$ and the two entries of
+$\boldsymbol\varepsilon_k$ independent and Laplace; its exact score is grid BP with the true kernel on $72^2$ points over
+$[-5,5]^2$. Its posterior means are close to linear (the best linear denoiser is within 2\% of the exact score), so it
+tests data efficiency and length rather than non-Gaussian structure. Alanine dipeptide: the backbone dihedral angles
+$(\phi,\psi)$ of three molecular-dynamics trajectories of 250\,ns \cite{nuske2017markov,wehmeyer2018time}, every 10\,ps,
+each angle cut at its least populated value so that every basin is one interval. The hairpin is the recording of
+\cref{app:hairpin}, every 0.4\,ms. The colloid: tracks of 110 particles in a periodic laser field, recorded at 25\,Hz
+\cite{rusch2025intermediate} (laser power 1\,W, measurement 043); the position along the normal to the fringes, taken
+modulo the period and cut at the barrier, every eighth frame (0.32\,s), first 30{,}000 frames of each particle. A particle
+in a periodic drift is a first-order chain in this phase. The alanine and hairpin recordings are cut in time into
+training, validation and test blocks (60, 10 and 30\%), the colloid's particles into the same three groups; the real data
+are standardised with the mean and standard deviation of the training data.
+
+\paragraph{Clips and models.} Models are trained on clips of $d=32$ frames and tested on clips of 32 and of 96 frames.
+The training pool holds every clip that starts at a multiple of 4 frames inside the training data; each of 8 seeds draws
+the $n$ training clips from it. The validation (128 clips) and test sets (512 clips of 32 frames and 128 of 96, two noise
+draws per level) are the same for every seed and model. The kernel is $K(\mathbf z'\mid\mathbf z)\propto
+e^{-E(\mathbf z,\mathbf z')}$ with $E$ a network on $(\mathbf z,\mathbf z',\mathbf z'-\mathbf z)$ with two hidden layers of
+width 64 (4{,}481 parameters in one dimension, 4{,}673 in two), normalised on a grid of 241 points in one dimension and
+$48^2$ in two, and learned by maximum likelihood from the transitions of the training clips, as from clean sequences in
+\cref{app:clean-vs-em}; BP on the grid gives the score. On the hairpin and the colloid, a second kernel is that of a
+hidden chain seen through white noise of learned variance, learned by the exact likelihood of the training clips, as in
+\cref{app:hairpin}. The U-Net is a DDPM U-Net over time (744{,}000 parameters); the transformers are that of
+\cref{tab:networks}, with its relative position bias or with absolute sinusoidal positions, as in video diffusion
+transformers. The networks are trained by DSM for up to 32{,}000 steps, and every model keeps the checkpoint with the
+lowest validation DSM loss. The reference is the exact score on the synthetic chain and, on the real data, the best
+linear denoiser of a stationary process with the mean and covariance of the training data, for each clip length.
+
+\paragraph{Results.} \Cref{tab:video}. In the median over seeds, our model (on the hairpin and the colloid, the better
+of the two kernels) is the most accurate at every $n$ on all four sequences, for clips of 32 and of 96 frames. Against
+each network it is lower in at least 6 of the 8 seeds at $n=16$, 64 and 256 on every sequence, and in all 8 on all but
+alanine. On the synthetic chain it is within 0.2\% of the exact score from 256 clips on, while the U-Net is 1\% away at
+4{,}096. The networks come within 1\% of the kernel only on alanine and the colloid: from 1{,}024 clips for the
+transformer with relative positions, and at 4{,}096 for the transformer with absolute positions and, on the colloid, the
+U-Net. On clips of 96 frames the kernel's ratio to the reference
+is that of 32 frames within 2\% on the synthetic chain, alanine and the hairpin (within 0.6\% from 64 clips on) and rises
+by 4 to 8\% on the colloid; the U-Net's changes by $-3$ to $+9\%$, the transformer's by $+11\%$ to a factor 2.2 with
+relative positions and by a factor 1.3 to 5 with absolute positions.
+% src: research worktree msd-e106 (branch claude/e106-real-chains-2026-12-01), E106 frozen 2 Dec 2026;
+% tools/core/read_e106.py (G1-G4 pass; P1 P3 P4 confirmed; P2 falsified on the colloid only); tools/paper_figs/tab_e106.py (8c30686)
+
+\begin{table*}[!htbp]
+  \caption{Sequences of frames: test DSM loss divided by that of the reference (the exact score on the synthetic chain,
+  the best linear denoiser on the real data, at the same clip length), medians over 8 seeds, with the same seeds,
+  training clips and test clips for every model. Every model is trained on clips of 32 frames. Kernels: learned by
+  maximum likelihood from the training clips, used inside BP; ``+ noise'': on a hidden chain with learned noise. Networks:
+  DSM. The hairpin recording holds about 1{,}900 training clips.}
+  \label{tab:video}
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \input{figures/draft-dec05/tab_video_dsm.tex}
+  % src: tools/paper_figs/tab_e106.py on outputs/hpc_E106_* (E106, frozen 2 Dec 2026)
+\end{table*}
 
 \end{document}
