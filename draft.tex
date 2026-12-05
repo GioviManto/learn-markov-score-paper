@@ -466,15 +466,15 @@ Sampled every 0.4\,ms at the force where both states are equally visited, the re
 through white instrument noise: its autocorrelation decays geometrically from the first lag on. BP therefore runs on the
 hidden chain, with the instrument noise added to $\ell_t$, and nothing else in the method changes. We cut windows of
 $d=32$ sites from contiguous blocks of the recording, train on the first 60\%, select on the next 10\% and test on the
-last 30\%, and report the DSM loss itself, since the Bayes loss of real data is unknown. The energy kernel, with a few
-hundred parameters learned by EM, is the most accurate denoiser at every training-set size: from only a handful of
-windows it is below the window CNN, the transformer, the global MLP and the best linear denoiser, and it stays below
-every network as the training set grows, in all 8 seeds.
+last 30\%, and report the DSM loss itself, since the Bayes loss of real data is unknown. The two kernels learned by EM,
+with a few hundred parameters at most, are the two most accurate denoisers at every training-set size: from only a
+handful of windows the neural kernel is below the window CNN, the transformer, the global MLP and the best linear
+denoiser in every seed, and it stays below every network as the training set grows (\cref{app:hairpin}).
 % src: research repo, E98 frozen (hpc_E98_kern, hpc_E98_nets), tools/core/read_e98.py: P1-P3 confirmed, P4 falsified.
 % hairpin 20R55/4T at 13.24 pN, pymbar examples/constant-force-optical-trap (data from Woodside, PNAS 2006).
 % seed medians: energy 0.2518 at n = 16 (337 params) vs window 0.2670, transformer 0.2703, MLP 0.3911, lmmse 0.2841;
-% n = 16 ... 256, energy below window/MLP/transformer 8/8 seeds at every n (BiGRU, appendix network: 7/8 at n >= 128).
-% TODO: appendix app:hairpin (table) and app:calcium (E96/E97), then \cref them here and in the Discussion.
+% n = 16 ... 256, energy below window/MLP/transformer 8/8 seeds at every n (BiGRU, appendix network: 7/8 at n >= 128);
+% free4 below energy at n = 16 in 7/8 seeds (medians 0.2509 vs 0.2518), the two within 0.4% at every n.
 
 \section{Discussion}
 \label{sec:discussion}
@@ -490,7 +490,7 @@ kernel removes the need to choose a parametric family to estimate the Kernel, an
 $O(N_g^2)$. Each site carries one number here; a state with $d$ numbers needs a grid of $N_g^d$ points. The graph must be
 a tree, and the grid limits how small $t$ can be. When the data are only approximately first-order, as
 calcium imaging recordings \cite{berens2018community}, the first-order kernel is misspecified: it is the most accurate
-denoiser on most datasets when traces are few, and networks overtake it as data grow. Richer latent chains are the
+denoiser on most datasets when traces are few, and networks overtake it as data grow (\cref{app:calcium}). Richer latent chains are the
 natural extension; with first-order data, the gain is in data efficiency, which matters most where scientific data are
 scarce.
 % src: E96 (kernels lowest in 7/10 datasets at n = 16, 6/10 at n = 32; networks lowest from n = 64), E97 (pair kernel
@@ -1008,6 +1008,103 @@ temperature.
   \setlength{\tabcolsep}{3.5pt}
   \input{figures/draft/tab_field_dsm.tex}
   % src: tools/paper_figs/tab_e95.py on outputs/hpc_E95_*/rows.csv (E95, frozen 24 Nov 2026)
+\end{table}
+
+\section{The DNA hairpin}
+\label{app:hairpin}
+
+\paragraph{Data.} The extension of the DNA hairpin 20R55/4T in an optical force clamp \cite{woodside2006nanomechanical},
+as distributed with the constant-force optical-trap example of the \texttt{pymbar} package: 50{,}000 points every
+0.1\,ms at each force. We use the force 13.24\,pN, at which the folded and the unfolded state are the most evenly
+visited, and keep every fourth point (0.4\,ms; 12{,}500 points). The recording is cut in time into three contiguous
+blocks, training (the first 60\%), validation (the next 10\%) and test (the last 30\%), and standardised with the mean
+and standard deviation of the training block.
+
+\paragraph{From a measured window to a noise level.} A measured value is $y_k=a_k+\sigma z_k$: the hidden chain plus
+white instrument noise. When the autocovariance of the chain is geometric, $C_j=V\gamma^j$ for $j\ge1$, then
+$C_0=V+\sigma^2$ and $\sigma^2=C_0-C_1^2/C_2$; on the training block this gives $\sigma=0.41$, used for every window.
+Scaled by $(1+\sigma^2)^{-1/2}$, a measured window is a noisy sequence of \cref{eq:ou_corruption} at
+$t_0=\frac12\log(1+\sigma^2)$, so EM learns the kernel of the hidden chain from measured windows as it does from noisy
+sequences. For the DSM loss the measured window plays the clean sequence: it is noised as
+$x_k=e^{-t}y_k+\sqrt{\Delta_t}\,\xi_k$, and BP runs on the hidden chain with
+$\ell_t(x_k\mid a_k)=\mathcal N(x_k;e^{-t}a_k,e^{-2t}\sigma^2+\Delta_t)$.
+
+\paragraph{Windows and models.} Windows have $d=32$ sites (12.8\,ms). The training pool holds every window that starts at
+a multiple of 8 sites inside the training block, 934 overlapping windows; the 39 validation and 117 test windows do not
+overlap, and each is scored with 8 noise draws per level. Each of 8 seeds draws the $n$ training windows from the pool,
+the initialisations and the validation and test noise; the test windows are the same for every seed and model. The
+neural kernel (337 parameters) and the free mixture (24) are learned by EM through BP on 401 points over $[-8,8]$;
+rescoring the neural kernel on 801 points changes its test loss by a relative $5\times10^{-7}$. The networks are those
+of \cref{tab:networks}, trained by DSM on the measured windows for up to 32{,}000 steps. Every model keeps the
+checkpoint with the lowest validation DSM loss. The best linear denoiser uses the mean and covariance of all 934 windows
+of the pool.
+
+\paragraph{Results.} \Cref{tab:hairpin}. The two kernels are the two most accurate models at every $n$. From 16
+windows the neural kernel is more accurate than the transformer, the window CNN and the global MLP trained on 256, and
+the BiGRU needs between 64 and 128 windows to reach it. The neural kernel is below the transformer, the window CNN and
+the global MLP in all 8 seeds at every $n$, and below the BiGRU in all 8 seeds up to $n=64$ and in 7 of 8 at $n=128$
+and $256$, where their medians differ by about half a percent. Both kernels are more than 11\% below the best linear
+denoiser from 16 windows on, although it is estimated from all 934: with two states, the data are far from Gaussian.
+% src: research repo E98 (frozen 29 Nov 2026; tools/core/read_e98.py: G1-G3 ok, P1-P3 confirmed, P4 falsified);
+% tools/paper_figs/tab_real.py (research repo 6658439: seed counts, gaps); sigma 0.413 (sigma^2 0.170); grid check 4.86e-7
+
+\begin{table}[!htbp]
+  \caption{DNA hairpin: test DSM loss from $n$ training windows, medians over 8 seeds, with the same seeds, training
+  windows and test windows for every model. Kernels: learned by EM from the measured windows, used inside BP.
+  Networks: DSM on the measured windows. Last row: the best linear denoiser, from all 934 windows of the training
+  pool. The Bayes loss of real data is unknown.}
+  \label{tab:hairpin}
+  \centering
+  \small
+  \setlength{\tabcolsep}{3.5pt}
+  \input{figures/draft-dec05/tab_hairpin_dsm.tex}
+  % src: tools/paper_figs/tab_real.py on outputs/hpc_E98_{kern,nets} (E98, frozen 29 Nov 2026)
+\end{table}
+
+\section{Calcium imaging}
+\label{app:calcium}
+
+\paragraph{Data.} The training set of the Spikefinder challenge \cite{berens2018community}: ten datasets of
+fluorescence traces at 100\,Hz, which differ in calcium indicator and recording conditions. Per neuron we average
+blocks of four samples (25\,Hz), subtract a running 10th percentile over 30\,s, which removes slow drifts of the
+baseline, and divide by the standard deviation of the result. The noise level $\sigma$ of each neuron follows from its
+autocovariances at lags 0 to 2, as for the hairpin (\cref{app:hairpin}), clipped to $[0.05,0.95]$. Windows have $d=32$
+sites (1.28\,s), do not overlap, and are clipped at $\pm13.5$.
+
+\paragraph{Splits and models.} Each of four seeds splits the neurons of every dataset: 30\% of them are test neurons,
+with up to 2{,}048 test windows; 512 windows of the other neurons are the validation set, and the $n$ training windows
+are drawn from the rest, so every model is tested on neurons it has not seen. Each window enters EM at the $t_0$ of its
+own neuron, and BP uses 561 points over $[-14,14]$. Models, training and selection are those of the hairpin; the best
+linear denoiser uses all the training-neuron windows of the split, and \cref{tab:calcium} divides the loss of every
+model by its loss, so that the ten datasets can be pooled. One free-mixture fit (dataset 7, $n=32$, one split) failed,
+BP losing all mass on the grid; that dataset is left out of the free mixture's median at $n=32$.
+
+\paragraph{Results.} \Cref{tab:calcium}. With 16 training windows a kernel is the most accurate of the six models in 7
+of the 10 datasets, and in the median over datasets both kernels are below the best linear denoiser, which sees every
+training window, while every network is above it. From $n=64$ to 512 the kernels improve by about 1\%, the transformer
+by 6\% and the BiGRU by 10\%: the transformer overtakes the kernels at $n=64$, the BiGRU at $n=128$, and at $n=512$
+both are about 8\% below them. This is the misspecified kernel of \cref{sec:nonmarkov}: it learns the best first-order
+chain from few windows and stops there, while the networks, which are not limited to first order, keep learning.
+Fluorescence is first order only approximately, and one kernel serves all the neurons of a dataset. Adding the second
+lag does not close the gap: a second-order chain with a mixture kernel, learned by EM through BP on pairs as in
+\cref{app:nonmarkov}, is below the same kernel without the second lag in only 2 of the 10 datasets at $n=512$, and
+below the BiGRU in none. What the networks exploit is therefore not a second lag; richer latent chains are the natural
+next step (\cref{sec:discussion}).
+% src: research repo E96 (frozen 26 Nov 2026; tools/core/read_e96.py: G1 ok, G2 one free4 cell missing; P2 P3
+% confirmed, P1 P4 falsified); tools/paper_figs/tab_real.py (median ratios, kernel-lowest counts); E97 (frozen 29-30 Nov
+% 2026; read_e97.py: G2 ok, P1-P4 falsified; pair < pair0 in datasets 4, 7 at n = 512; pair < bigru in none)
+
+\begin{table}[!htbp]
+  \caption{Calcium imaging, the ten Spikefinder datasets: test DSM loss divided by that of the dataset's best linear
+  denoiser (below 1: more accurate than it), median over the datasets of the mean over 4 neuron splits. Kernels:
+  learned by EM from the fluorescence windows, used inside BP. Networks: DSM on the same windows. Last row: the number
+  of datasets in which a kernel is the most accurate of the six models.}
+  \label{tab:calcium}
+  \centering
+  \small
+  \setlength{\tabcolsep}{3.5pt}
+  \input{figures/draft-dec05/tab_calcium_dsm.tex}
+  % src: tools/paper_figs/tab_real.py on outputs/hpc_E96_{kern_a,kern_b,nets,ref} (E96, frozen 26 Nov 2026)
 \end{table}
 
 \end{document}
