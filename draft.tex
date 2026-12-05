@@ -419,6 +419,30 @@ scarce. The fix extends to higher orders, at the cost of another dimension on th
 \section{Applications}
 \label{sec:applications}
 
+\begin{figure*}[t]
+  \centering
+  \includegraphics{draft-dec05/fig_applications}
+  \caption{The applications. Top: the data. (a) The stochastic Allen--Cahn field at $\Theta=0.3$ on 200 sites, evolving
+  in time (simulated for illustration; the sequences of \cref{sec:allen-cahn} are snapshots of it): domains in one well
+  (blue) or the other (red), separated by walls that wander. (b) The extension of the DNA hairpin at 13.24\,pN, every
+  0.4\,ms: it hops between the folded and the unfolded state. (c) The fluorescence of one neuron (Spikefinder dataset 7)
+  at 25\,Hz, with the recorded spikes as ticks. (d) The two backbone dihedral angles of alanine dipeptide, every 10\,ps:
+  three metastable basins. Grey bands: one window of $d=32$ sites. Bottom: what the neural kernel learns from these data,
+  on a logarithmic colour scale, averaged over seeds. (a, b) The law of two consecutive values,
+  $\pi(a_k)K(a_{k+1}\mid a_k)$ with $\pi$ the stationary law of $K$: one peak per well and, on the hairpin, the hops
+  between the two states; contours: the same law for the true kernel of the field. (c) The kernel
+  $K(a_{k+1}\mid a_k)$, each column scaled to its maximum: a fast rise above the diagonal and a slow decay along it.
+  (d) The angle $\psi$ against time.}
+  \label{fig:applications}
+  % src: tools/paper_figs/figs_app.py::fig_applications (research repo 76cd0ae): (a) Euler-Maruyama, 200 sites, h = 1,
+  % dt = 0.01, seed 3; kernel E55 energy_em n = 2048 seeds 0-7, true kernel from e58.context; (b) E98 file, training
+  % block; kernel E98 energy n = 256 seeds 0-7; (c) E96 dataset 7 neuron 0, first 30 s; kernel E96 energy n = 512,
+  % dataset 7, splits 0-3; (d) mdshare alanine with E106's angle cuts, trajectory 0, frames 50,000-52,000 at 10 ps
+\end{figure*}
+
+We now turn to a simulated physical field, a molecular simulation and three laboratory recordings
+(\cref{fig:applications}).
+
 \subsection{The stochastic Allen--Cahn field}
 \label{sec:allen-cahn}
 
@@ -435,7 +459,8 @@ which is exactly a nearest-neighbour chain, so everything above applies. What ma
 that the \emph{shape} of the next value's law depends on the current value: between the two wells it is broad, inside a
 well it is narrow and one-sided (\cref{app:field}). We use $\Theta=0.3$, where the field sits in one well or the other
 with sharp jumps between them, chains of $d=32$ sites and $h=1$, for which neighbouring sites have correlation $0.85$, as
-on the Laplace chain.
+on the Laplace chain. Over time the field forms domains in one well or the other, separated by walls that wander, meet
+and annihilate (\cref{fig:applications}a); a sequence is a snapshot of $d$ neighbouring sites.
 % src: outputs/E32/cells.json (rho1 = 0.848 at T0.3_h1)
 
 \Cref{fig:results}b compares the same models. The mixture of \cref{sec:kernel-families} assumes the shift structure:
@@ -444,6 +469,8 @@ value, however, $a_{k+1}-\alpha a_k$ is almost Gaussian, so the best kernel of t
 chain, and BP with a Gaussian chain is a linear denoiser. The mixture therefore stays at the loss of a linear denoiser,
 slightly above the best one, from noisy and from clean data alike. The neural kernel has no such constraint and learns
 the state-dependent law (\cref{fig:summary}b); it is below every network from $n=128$ on, and the gap widens with $n$.
+From noisy sequences alone it recovers the two wells: the law of two consecutive values that it implies matches that of
+the true kernel (\cref{fig:applications}a, bottom).
 % src: 4,096 field chains (E93 make_data, seed 0): lag-1 correlation 0.83; a'-rho a: excess kurtosis 0.21 overall;
 % given a in a well std 0.51, kurtosis +0.7; between the wells (|a|<0.5) std 0.70, kurtosis -0.75. E33 em_mixture
 % fitted excess kurtosis -0.19..0.09 (seed 2 at n=32: 0.67). A Gaussian chain with rho = 0.83 has excess 2.656e-2 against
@@ -452,29 +479,59 @@ the state-dependent law (\cref{fig:summary}b); it is below every network from $n
 % 6.7 at 2048 (8/8 each); transformer 23.0 at 32768; kernel_em below every network 8/8 from n = 128; at n = 32 the
 % window CNN is level with the neural kernel (median ratio 1.1, 5/8 seeds).
 
-\Cref{app:field} adds three higher temperatures and more kernels: every kernel whose shape can change with the current
+\Cref{tab:field} adds three higher temperatures and more kernels, defined in \cref{app:field}: every kernel whose shape can change with the current
 value beats each of the networks, which are trained on the clean sequences, and a kernel with the form of the lattice energy, with five
 parameters, is the most accurate of all. A diffusion U-Net with $1.2\times10^{7}$ parameters, trained on the clean
 sequences, needs four times more data than the neural kernel to reach the same error.
 % src: figures/tab_field.tex; E55 finished cells (U-Net at N=8192 reaches the kernel's N=2048 error in every cell)
+
+\begin{table}[t]
+  \caption{Allen--Cahn field: excess DSM loss ($\times10^{-3}$) from 2{,}048 training sequences, medians over 8 seeds, the
+  same seeds, training sequences and test sequences for every model. Kernels: learned by EM from noisy sequences, used
+  inside BP. Networks: DSM on the clean sequences. Last row: the Bayes loss itself.}
+  \label{tab:field}
+  \centering
+  \small
+  \setlength{\tabcolsep}{3.5pt}
+  \input{figures/draft/tab_field_dsm.tex}
+  % src: tools/paper_figs/tab_e95.py on outputs/hpc_E95_*/rows.csv (E95, frozen 24 Nov 2026)
+\end{table}
+
 \subsection{A DNA hairpin in an optical trap}
 \label{sec:hairpin}
 
-We then turn to a measured sequence: the extension of a single DNA hairpin held at constant force in an optical force
-clamp, which hops between its folded and unfolded states \cite{woodside2006nanomechanical,greenleaf2005passive}.
-Sampled every 0.4\,ms at the force where both states are equally visited, the recording is a first-order chain seen
-through white instrument noise: its autocorrelation decays geometrically from the first lag on. BP therefore runs on the
+We then turn to a measured sequence. A single DNA hairpin is held at constant force in an optical trap, and its
+extension is recorded as it folds and unfolds \cite{woodside2006nanomechanical,greenleaf2005passive}. At 13.24\,pN the
+two states, about 17\,nm apart, are equally visited, and the molecule hops between them (\cref{fig:applications}b).
+Sampled every 0.4\,ms, the recording is a first-order chain seen through white instrument noise: its autocorrelation
+decays geometrically from the first lag on, and the instrument noise carries about a sixth of its variance. BP therefore runs on the
 hidden chain, with the instrument noise added to $\ell_t$, and nothing else in the method changes. We cut windows of
 $d=32$ sites from contiguous blocks of the recording, train on the first 60\%, select on the next 10\% and test on the
 last 30\%, and report the DSM loss itself, since the Bayes loss of real data is unknown. The two kernels learned by EM,
 with a few hundred parameters at most, are the two most accurate denoisers at every training-set size: from only a
 handful of windows the neural kernel is below the window CNN, the transformer, the global MLP and the best linear
-denoiser in every seed, and it stays below every network as the training set grows (\cref{app:hairpin}).
+denoiser in every seed, and it stays below every network as the training set grows (\cref{tab:hairpin}). The learned
+kernel shows the two states and the hops between them (\cref{fig:applications}b, bottom).
+% src: E98 file, 13.24 pN, every 4th point: histogram modes 511.5 and 528.4 nm, fraction above their midpoint 0.50;
+% sigma^2 = 0.170 of the standardised variance (E98 moment estimate, app:hairpin).
 % src: research repo, E98 frozen (hpc_E98_kern, hpc_E98_nets), tools/core/read_e98.py: P1-P3 confirmed, P4 falsified.
 % hairpin 20R55/4T at 13.24 pN, pymbar examples/constant-force-optical-trap (data from Woodside, PNAS 2006).
 % seed medians: energy 0.2518 at n = 16 (337 params) vs window 0.2670, transformer 0.2703, MLP 0.3911, lmmse 0.2841;
 % n = 16 ... 256, energy below window/MLP/transformer 8/8 seeds at every n (BiGRU, appendix network: 7/8 at n >= 128);
 % free4 below energy at n = 16 in 7/8 seeds (medians 0.2509 vs 0.2518), the two within 0.4% at every n.
+
+\begin{table}[t]
+  \caption{DNA hairpin: test DSM loss from $n$ training windows, medians over 8 seeds, with the same seeds, training
+  windows and test windows for every model. Kernels: learned by EM from the measured windows, used inside BP.
+  Networks: DSM on the measured windows. Last row: the best linear denoiser, from all 934 windows of the training
+  pool. The Bayes loss of real data is unknown.}
+  \label{tab:hairpin}
+  \centering
+  \small
+  \setlength{\tabcolsep}{3.5pt}
+  \input{figures/draft-dec05/tab_hairpin_dsm.tex}
+  % src: tools/paper_figs/tab_real.py on outputs/hpc_E98_{kern,nets} (E98, frozen 29 Nov 2026)
+\end{table}
 
 \subsection{Sequences of frames}
 \label{sec:video}
@@ -484,7 +541,9 @@ transformer over the frames. When the frames form a first-order chain in a small
 be learned, and BP turns it into the score of a noisy clip of any length. We test this on four sequences of states: a
 synthetic chain in two dimensions, whose exact score is known; the two backbone dihedral angles of alanine dipeptide in
 molecular dynamics \cite{nuske2017markov,wehmeyer2018time}; the DNA hairpin of \cref{sec:hairpin}; and the phase of
-colloidal particles in a periodic optical potential, tracked by video microscopy \cite{rusch2025intermediate}. The
+colloidal particles in a periodic optical potential, tracked by video microscopy \cite{rusch2025intermediate}. The two
+angles of alanine dipeptide visit three metastable basins and hop between them (\cref{fig:applications}d), and the
+colloidal particles diffuse in a periodic pattern of light, crossing its barriers from time to time. The
 kernel is a small neural network with a few thousand parameters, learned by maximum likelihood from the training clips
 (on the hairpin, on the hidden chain, as in \cref{sec:hairpin}). It is the most accurate denoiser on all four sequences
 at every training-set size we tried, from 16 to thousands of clips, by a clear margin when clips are few; on the
@@ -496,6 +555,24 @@ the absolute positions of video diffusion transformers (\cref{app:video}).
 % falsified on the colloid only: kernel/lmmse ratio +4% to +7.6% from 32 to 96 frames, still the lowest model there);
 % tools/paper_figs/tab_e106.py. Kernel 4,481 (1-D) / 4,673 (2-D) parameters, U-Net 744k; synth kernel/oracle 1.002 at
 % n = 256, U-Net 1.011 at n = 4096; tfm_abs length change +33% to +408%, tfm_rel +11% to +123%, U-Net -3% to +9%.
+
+\subsection{Calcium imaging}
+\label{sec:calcium}
+
+Calcium imaging records the activity of neurons through the fluorescence of a calcium indicator: each spike makes the
+fluorescence rise quickly and decay over about a second (\cref{fig:applications}c). We use the ten datasets of the
+Spikefinder challenge \cite{berens2018community}, recorded with different indicators, at 25\,Hz, in windows of $d=32$
+frames, tested on neurons that no model has seen; as for the hairpin, BP runs on a hidden chain seen through white noise
+(\cref{app:calcium}). The neural kernel learns the rise and the decay (\cref{fig:applications}c, bottom). With few
+windows a kernel is the most accurate denoiser on most datasets, but fluorescence is first order only approximately,
+and the networks overtake the kernels as data grow (\cref{tab:calcium}). Synthetic calcium chains with an exact score
+show why: the first-order kernel stays the most accurate when the decay is slower or the indicator saturates, but a rise
+over several frames or bursts of spikes make the chain second order, and there it stops improving while a BiGRU keeps
+learning. On the recordings a second lag alone does not close the gap, so what the networks exploit is richer than a
+second lag; a hidden chain that carries the spikes themselves is the natural next step.
+% src: E96 (kernels lowest in 7/10 datasets at n = 16, 6/10 at n = 32; transformer overtakes at n = 64, BiGRU at 128,
+% both about 8% below at 512); E99 in the excess DSM loss (tools/core/e99_dsm.py, research ca53172); E97 (pair below
+% pair0 in 2/10 datasets and below the BiGRU in none at n = 512)
 
 \section{Discussion}
 \label{sec:discussion}
@@ -509,9 +586,8 @@ kernel removes the need to choose a parametric family to estimate the Kernel, an
 
 \paragraph{Limits.} The Markov order has to be known: on pairs of sites a grid step costs $O(N_g^3)$ instead of
 $O(N_g^2)$. Each site carries one or two numbers here; a state with $d$ numbers needs a grid of $N_g^d$ points. The graph must be
-a tree, and the grid limits how small $t$ can be. When the data are only approximately first-order, as
-calcium imaging recordings \cite{berens2018community}, the first-order kernel is misspecified: it is the most accurate
-denoiser on most datasets when traces are few, and networks overtake it as data grow (\cref{app:calcium}). Richer latent chains are the
+a tree, and the grid limits how small $t$ can be. When the data are only approximately first order, as in calcium
+imaging (\cref{sec:calcium}), the first-order kernel is misspecified and the networks overtake it as data grow. Richer latent chains are the
 natural extension; with first-order data, the gain is in data efficiency, which matters most where scientific data are
 scarce.
 % src: E96 (kernels lowest in 7/10 datasets at n = 16, 6/10 at n = 32; networks lowest from n = 64), E97 (pair kernel
@@ -1019,18 +1095,7 @@ the most accurate model everywhere, and the neural kernel is below the window CN
 temperature.
 % src: E95 (frozen 24 Nov 2026; tools/core/read_e95.py: P1-P4 confirmed): worst kernel/best network 0.50, 0.45, 0.25, 0.31;
 % shift mixture / lmmse 1.007, 1.001, 1.007, 1.020; neural kernel < window 8, 7, 8, 8 of 8 seeds
-
-\begin{table}[!htbp]
-  \caption{Allen--Cahn field: excess DSM loss ($\times10^{-3}$) from 2{,}048 training sequences, medians over 8 seeds, the
-  same seeds, training sequences and test sequences for every model. Kernels: learned by EM from noisy sequences, used
-  inside BP. Networks: DSM on the clean sequences. Last row: the Bayes loss itself.}
-  \label{tab:field}
-  \centering
-  \small
-  \setlength{\tabcolsep}{3.5pt}
-  \input{figures/draft/tab_field_dsm.tex}
-  % src: tools/paper_figs/tab_e95.py on outputs/hpc_E95_*/rows.csv (E95, frozen 24 Nov 2026)
-\end{table}
+% (tab:field itself is in Sec. 5.1 since 5 Dec 2026)
 
 \section{The DNA hairpin}
 \label{app:hairpin}
@@ -1069,19 +1134,7 @@ and $256$, where their medians differ by about half a percent. Both kernels are 
 denoiser from 16 windows on, although it is estimated from all 934: with two states, the data are far from Gaussian.
 % src: research repo E98 (frozen 29 Nov 2026; tools/core/read_e98.py: G1-G3 ok, P1-P3 confirmed, P4 falsified);
 % tools/paper_figs/tab_real.py (research repo 6658439: seed counts, gaps); sigma 0.413 (sigma^2 0.170); grid check 4.86e-7
-
-\begin{table}[!htbp]
-  \caption{DNA hairpin: test DSM loss from $n$ training windows, medians over 8 seeds, with the same seeds, training
-  windows and test windows for every model. Kernels: learned by EM from the measured windows, used inside BP.
-  Networks: DSM on the measured windows. Last row: the best linear denoiser, from all 934 windows of the training
-  pool. The Bayes loss of real data is unknown.}
-  \label{tab:hairpin}
-  \centering
-  \small
-  \setlength{\tabcolsep}{3.5pt}
-  \input{figures/draft-dec05/tab_hairpin_dsm.tex}
-  % src: tools/paper_figs/tab_real.py on outputs/hpc_E98_{kern,nets} (E98, frozen 29 Nov 2026)
-\end{table}
+% (tab:hairpin itself is in Sec. 5.2 since 5 Dec 2026)
 
 \section{Calcium imaging}
 \label{app:calcium}
