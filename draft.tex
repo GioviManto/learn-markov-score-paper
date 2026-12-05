@@ -530,7 +530,8 @@ is computable and can be learned from noisy data alone.
 
 \section*{Impact statement}
 This paper studies how much a denoiser for diffusion models can gain from knowing that its data are Markov, on
-synthetic sequences and a simulated physical field with known ground truth. We see no ethical concern specific to it.
+synthetic sequences with known ground truth and on molecular simulations and laboratory recordings. We see no ethical
+concern specific to it.
 
 \bibliography{references,references-updated}
 \bibliographystyle{icml2026}
@@ -1178,7 +1179,7 @@ alanine. On the synthetic chain it is within 0.2\% of the exact score from 256 c
 4{,}096. The networks come within 1\% of the kernel only on alanine and the colloid: from 1{,}024 clips for the
 transformer with relative positions, and at 4{,}096 for the transformer with absolute positions and, on the colloid, the
 U-Net. On clips of 96 frames the kernel's ratio to the reference
-is that of 32 frames within 2\% on the synthetic chain, alanine and the hairpin (within 0.6\% from 64 clips on) and rises
+is that of 32 frames within about 2\% on the synthetic chain, alanine and the hairpin (within 0.6\% from 64 clips on) and rises
 by 4 to 8\% on the colloid; the U-Net's changes by $-3$ to $+9\%$, the transformer's by $+11\%$ to a factor 2.2 with
 relative positions and by a factor 1.3 to 5 with absolute positions.
 % src: research worktree msd-e106 (branch claude/e106-real-chains-2026-12-01), E106 frozen 2 Dec 2026;
