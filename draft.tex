@@ -1,5 +1,9 @@
 \documentclass{article}
 \input{preamble}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\renewcommand{\algorithmicrequire}{\textbf{Input:}}
+\renewcommand{\algorithmiccomment}[1]{\hfill$\triangleright$~#1}
 \graphicspath{{figures/draft/}{figures/}}
 \raggedbottom
 \makeatletter
@@ -635,117 +639,37 @@ concern specific to it.
 \onecolumn
 \let\appendixsection\section
 \renewcommand{\section}{\FloatBarrier\appendixsection}
-\section{How the figures are measured}
+\section{How the losses are measured}
 \label{app:measures}
 
-\paragraph{DSM loss and Bayes loss.} The test set has $2{,}048$ sequences of length $d=32$ at each of the twelve noise
-levels $t\in\mathcal T$, log-spaced between $t/T=1/60$ and $t/T=1$ ($T=3$), the same for every model. A score estimate predicts the added
-noise as $\widehat{\boldsymbol\xi}=-\sqrt{\Delta_t}\,\widehat{\mathbf S}_t(\mathbf x)$, and its DSM loss is
-\cref{eq:dsm}. Given $\mathbf x$, the best possible prediction of the noise is its posterior mean,
-$\mathbb E[\boldsymbol\xi\mid\mathbf x]=-\sqrt{\Delta_t}\,\mathbf S_t(\mathbf x)$ (Tweedie's formula, \cref{eq:tweedie}),
-and its error cannot be removed, because $\mathbf x$ does not say which part of it is noise. Writing
-$\boldsymbol\xi-\widehat{\boldsymbol\xi}=(\boldsymbol\xi-\mathbb E[\boldsymbol\xi\mid\mathbf x])
-+(\mathbb E[\boldsymbol\xi\mid\mathbf x]-\widehat{\boldsymbol\xi})$, the cross term has mean zero and $\mathbb E\,\xi_k^2=1$,
-so at each level
+\paragraph{Bayes loss and excess.} Given $\mathbf x$, the prediction of the noise with the lowest error is its posterior mean,
+$\mathbb E[\boldsymbol\xi\mid\mathbf x]=-\sqrt{\Delta_t}\,\mathbf S_t(\mathbf x)$ (\cref{eq:tweedie}). Splitting
+$\boldsymbol\xi-\widehat{\boldsymbol\xi}$ around it, the cross term has mean zero and, at each noise level,
 \begin{equation}
   \frac1d\,\mathbb E\|\boldsymbol\xi-\widehat{\boldsymbol\xi}\|^2
   =\underbrace{1-\frac{\Delta_t}{d}\,\mathbb E\|\mathbf S_t\|^2}_{\text{Bayes loss}}
   +\underbrace{\frac{\Delta_t}{d}\,\mathbb E\|\widehat{\mathbf S}_t-\mathbf S_t\|^2}_{\text{excess}} .
   \label{eq:dsm-decomposition}
 \end{equation}
-The first term is the Bayes loss, the loss of the exact score, which no denoiser can beat; the second is the excess,
-$\Delta_t$ times the mean squared score error, zero for the exact score. We average both over the twelve levels. A
-denoiser that always predicts $\widehat{\boldsymbol\xi}=\mathbf 0$ has loss $1$. On the Laplace chain the Bayes loss,
-averaged over the levels, is $0.27$ ($0.64$ at $t/T=1/60$ and $0.009$ at $t/T=1$), and on the Allen--Cahn field of
-\cref{sec:allen-cahn} it is $0.26$. The excess weights the levels by $\Delta_t$, so, unlike a score error, it is not
-dominated by the smallest noise levels.
+Both terms are averaged over the twelve noise levels. Predicting $\widehat{\boldsymbol\xi}=\mathbf 0$ gives a loss of 1;
+the Bayes loss is about $0.27$ on the Laplace chain and $0.26$ on the Allen--Cahn field.
 
-\paragraph{How the Bayes loss is computed.} On synthetic data we know the true kernel, so the exact score $\mathbf S_t$ is
-grid BP with the true kernel on $401$ points. Every run stores, per level, the sums of
-$(\widehat S_{t,k}-S_{t,k})^2$ and of $S_{t,k}^2$ over the test set, and \cref{eq:dsm-decomposition} then gives the DSM
-loss, its Bayes value and the excess exactly, without new training. On the Laplace test set of seed 0 the Bayes loss of
-\cref{eq:dsm-decomposition}, $0.2743$, agrees with the empirical loss of the true-kernel BP on one noise draw, $0.2724$,
-to the sampling error of that draw. On the Gaussian chain the Bayes loss is known in closed form, $1-\frac{\Delta_t}{d}\operatorname{tr}\boldsymbol\Sigma_t^{-1}$,
-and grid BP reproduces it to rounding ($10^{-15}$) at every noise level from $101$ points on. Runs that kept only an error pooled over levels (the mixture by EM) were rescored
-from their stored kernels on their regenerated test sets, which reproduces their stored errors to $2\times10^{-9}$. On real
-data the true kernel is unknown, so only the DSM loss itself can be reported. The best linear denoiser, dotted in the
-figures, is the linear function of $\mathbf x$ with the lowest DSM loss, computed from the exact covariance of the chain.
-% src: tools/core/e89_dsm_rescore.py (E89): outputs/E89/levels.csv, dsm.csv, rescored_checks.csv; Bayes loss Laplace
-% closure_dsm_2000.csv mean over levels 0.2725 (E93 pilot test set 0.274), field E58 median 0.2646
+\paragraph{Computing it.} On synthetic data the exact score is grid BP with the true kernel. Every run stores, per noise
+level, the sums of $(\widehat S_{t,k}-S_{t,k})^2$ and of $S_{t,k}^2$ over the test set, which give both terms of
+\cref{eq:dsm-decomposition} without retraining. On real data only the DSM loss itself can be measured. The linear
+denoiser of the figures and tables is the linear function of $\mathbf x$ with the lowest DSM loss, computed from the
+covariance of the data (on real data, of the training data).
+% src: tools/core/e89_dsm_rescore.py (E89): outputs/E89/levels.csv, dsm.csv; runs that kept only a pooled error (the
+% mixture by EM) were rescored from their stored kernels on regenerated test sets (stored errors reproduced to 2e-9).
+% Bayes loss: Laplace closure_dsm_2000.csv 0.2725 (E93 pilot test set 0.274), field E58 median 0.2646.
 
-\paragraph{Gaussian approximation against grid BP (\cref{fig:grid-vs-gaussian}).} We draw $2{,}000$ Laplace chains
-($\alpha=0.85$, $d=32$) for each of the twelve levels and noise each one once. The reference is grid BP with the true
-Laplace kernel on $801$ points, a numerically exact stand-in for the true posterior mean, and we compare two estimates
-with it. The first is grid BP with the same kernel on the $401$ points used in every experiment. The second is the
-Gaussian approximation: BP with Gaussian messages, which replaces the Laplace noise by Gaussian noise of the same
-variance. Its posterior mean is that of the Gaussian chain with the same covariance $(\boldsymbol\Sigma_0)_{ij}=
-\alpha^{|i-j|}$,
-\begin{equation}
-  \widehat{\mathbf m}=e^{-t}\boldsymbol\Sigma_0\big(e^{-2t}\boldsymbol\Sigma_0+\Delta_t\mathbf I\big)^{-1}\mathbf x,
-\end{equation}
-which is also the best linear denoiser. Each posterior mean goes into Tweedie's formula, and for each sequence we compute
-the excess $\Delta_t\|\widehat{\mathbf S}_t(\mathbf x)-\mathbf S_t(\mathbf x)\|^2/32$ of \cref{eq:dsm-decomposition}. The
-figure shows its median over the $2{,}000$ sequences at each level and its 10--90\% range.
-% src: tools/paper_figs/figs_v5.py::_closure_dsm (seed [20261108, round(1e4 t)]; reports/paper-figures/data/closure_dsm_2000.csv)
-
-\paragraph{How far $\mathbf Q_t$ is from tridiagonal (\cref{fig:locality,fig:locality-curve}).} \Cref{fig:locality}
-shows the magnitude $|(\mathbf Q_t)_{ij}|$ of every entry. To sum up a whole matrix in one number we use the Frobenius
-norm of the entries at a given distance from the diagonal,
-\begin{equation}
-  \|\mathbf M\|_{|i-j|\ge2}=\Big(\sum_{|i-j|\ge2}M_{ij}^2\Big)^{1/2},
-  \qquad
-  \|\mathbf M\|_{|i-j|=1}=\Big(\sum_{|i-j|=1}M_{ij}^2\Big)^{1/2},
-\end{equation}
-and define
-\begin{equation}
-  r(t)=\frac{\|\mathbf Q_t\|_{|i-j|\ge2}}{\|\mathbf Q_0\|_{|i-j|=1}} .
-\end{equation}
-The numerator is the coupling between sites that are not neighbours, which is zero at $t=0$. The denominator is the
-coupling between neighbours in the clean chain, a fixed scale. \Cref{fig:locality-curve} plots $r(t)$, and $t^{*}$,
-the level framed in \cref{fig:locality}, is where $r$ is largest, found on a fine logarithmic grid of $t$.
-% src: tools/paper_figs/make_paper_figures.py::_precision_snapshots (fig_ch05.dist_mass(Q_t, 2, L) / dist_mass(Q_0, 1, 1),
-% 4,000 log-spaced t in [1e-3, 10^0.62]); t* = 0.0753
-
-\paragraph{Parameter updates (\cref{fig:steps}).} The horizontal axis counts how many times the parameters change. For
-the mixture, one update is one EM iteration: an E-step, which runs BP over all $n$ training sequences, and the
-closed-form M-step. For the neural kernel, one update is one Adam step on the objective of \cref{eq:em-objective}; from noisy data
-an EM iteration has one E-step and ten such steps, and from clean data there is no E-step. For a network, one update is
-one Adam step on a batch of $64$ sequences. So the updates do not cost the same: an EM update uses every training
-sequence and a network update uses $64$ of them. \Cref{app:compute} compares the methods in wall-clock time instead.
-% src: tools/paper_figs/figs_v2.py::STEP_ARMS (energy scale x10); e63_curves_wall.csv
-
-\section{The Gaussian and the Laplace chain}
-\label{app:gaussian-laplace}
-
-\paragraph{How non-local the Gaussian score gets.} \Cref{fig:locality-curve} follows the part of $\mathbf Q_t$ outside
-the tridiagonal band as $t$ grows. It is zero at $t=0$, largest at $t^{*}/T\simeq0.025$, and it vanishes again at large
-$t$, where $\mathbf Q_t$ tends to the identity. A denoiser that only sees a window of $r$ neighbours on each side cannot
-reach the exact score even with unlimited data, and its best error falls only gradually as the window grows.
-% src: thesis tools/fig_ch10.py::windowed_oracle([1,2,4,8]) = 0.2023, 0.0890, 0.0294, 0.0066 (alpha=0.85, L=32)
-
-\begin{figure}[!htbp]
-  \centering
-  \includegraphics{draft-27nov/fig_locality_curve}
-  \caption{The ratio $r(t)$ of \cref{app:measures}: size of $\mathbf Q_t$ outside the tridiagonal band, relative to
-  the nearest-neighbour entries of $\mathbf Q_0$, against $t/T$ (Gaussian chain, $\alpha=0.85$, $d=24$). It peaks at $t^{*}/T\simeq0.025$.}
-  \label{fig:locality-curve}
-\end{figure}
-
-\paragraph{The Laplace chain against the Gaussian chain.} The two chains have the same covariance; only the law of the
-noise $\varepsilon_k$ differs (\cref{fig:laplace}a). The Laplace law has a sharp peak at zero and exponential tails.
-\Cref{fig:laplace}b--c show the score of the middle site of a chain of nine, as its own noisy value changes and the
-others stay at zero. At small noise the Laplace score saturates. At large noise both scores are almost linear and almost equal. No linear denoiser can bend
-like this, which is why the Gaussian approximation of \cref{fig:grid-vs-gaussian} fails at small noise.
-% src: tools/paper_figs/thesis/fig_ch07.py grid_bp_score / gaussian_score (alpha=0.85, L=9, k=4), checked 8 Nov 2026
-
-\begin{figure*}[!htbp]
-  \centering
-  \includegraphics{draft-27nov/fig_laplace}
-  \caption{The Laplace chain. (a) Law of the noise $\varepsilon_k$, Laplace against Gaussian with the same variance.
-  (b, c) Score of the middle site of a chain of nine against its own noisy value $x_k$, the other sites at zero, at
-  $t/T=1/60$ and $t/T=1/3$. Exact scores from grid BP (Laplace) and in closed form (Gaussian).}
-  \label{fig:laplace}
-\end{figure*}
+\paragraph{\Cref{fig:locality,fig:grid-vs-gaussian}.} The noise level $t^{*}$ framed in \cref{fig:locality} maximises
+$r(t)=\|\mathbf Q_t\|_{|i-j|\ge2}\,/\,\|\mathbf Q_0\|_{|i-j|=1}$, where $\|\mathbf M\|_{|i-j|\ge2}$ is the Frobenius norm
+of the entries of $\mathbf M$ beyond the first off-diagonal and $\|\mathbf M\|_{|i-j|=1}$ that of the first
+off-diagonal: the coupling between sites that are not neighbours, relative to the coupling between neighbours in the clean
+chain. \Cref{fig:grid-vs-gaussian} uses $2{,}000$ Laplace chains per noise level, each noised once.
+% src: make_paper_figures.py::_precision_snapshots (4,000 log-spaced t; t* = 0.0753); figs_v5.py::_closure_dsm
+% (seed [20261108, round(1e4 t)]; reports/paper-figures/data/closure_dsm_2000.csv)
 
 \section{Belief propagation on a grid}
 \label{app:bp}
@@ -753,169 +677,110 @@ like this, which is why the Gaussian approximation of \cref{fig:grid-vs-gaussian
 \begin{figure}[!htbp]
   \centering
   \input{figures/draft/fig_factor_graph.tikz}
-  \caption{Factor graph of the posterior $p_t(\mathbf a\mid\mathbf x)$ of \cref{eq:posterior_chain}. White circles are
-  the clean values $a_k$, grey circles the noisy observations $x_k$, which are known. Black squares are the factors: the
-  law $\mu$ of the first site, the kernel $K(a_{k+1}\mid a_k)$ between neighbours and the noise term
-  $\ell_t(x_k\mid a_k)$ at each site. There is no loop, so belief propagation is exact. The forward message $f_k$ carries
-  what $x_1,\ldots,x_k$ say about $a_k$, the backward message $b_k$ what $x_{k+1},\ldots,x_d$ say about it, and the
-  posterior of $a_k$ is proportional to $f_k(a_k)\,b_k(a_k)$.}
+  \caption{Factor graph of the posterior $p_t(\mathbf a\mid\mathbf x)$ of \cref{eq:posterior_chain}. White circles: the
+  clean values $a_k$; grey circles: the noisy values $x_k$, which are observed; black squares: the factors $\mu$,
+  $K(a_{k+1}\mid a_k)$ and $\ell_t(x_k\mid a_k)$. There is no loop, so BP is exact.}
   \label{fig:factor-graph}
 \end{figure}
 
-\paragraph{Recursions.} On the grid of \cref{sec:grid}, each column of the kernel matrix is normalised so that
-$\sum_iw_iK_{ij}=1$, and $\mu$ is the law of the first site on the grid. The forward sweep is
-\begin{equation}
-  \tilde f_1=\mu\odot\ell_1,\qquad
-  \tilde f_k=\ell_k\odot K\,(w\odot f_{k-1}),\qquad
-  c_k=\sum_iw_i\tilde f_k(i),\qquad f_k=\tilde f_k/c_k ,
-\end{equation}
-and the backward sweep is
-\begin{equation}
-  b_L=\mathbf 1,\qquad
-  \tilde b_k=K^{\top}\big(w\odot\ell_{k+1}\odot b_{k+1}\big),\qquad
-  b_k=\tilde b_k\big/\textstyle\sum_iw_i\tilde b_k(i).
-\end{equation}
-The normalisations keep the numbers in floating-point range and do not change the result. The posterior mean of site
-$k$ is the weighted average of the grid points with weights $w\odot f_k\odot b_k$. The pair posterior used by the E-step
-is
-\begin{equation}
-  \xi_k(i,j)\propto f_k(j)\,w_j\,K_{ij}\,w_i\,\ell_{k+1}(i)\,b_{k+1}(i)
-  \approx\Pr(a_k=g_j,\,a_{k+1}=g_i\mid\mathbf x),
-\end{equation}
-normalised to sum to one, and the log-likelihood of a sequence is $\log p(\mathbf x)=\sum_k\log c_k$, which comes from the forward sweep.
+\Cref{alg:grid-bp} is the whole denoiser. The grid spacing must resolve the noise term, whose width in $a$ is about
+$\sqrt{2t}$ at small $t$: at the smallest noise level it spans several grid steps. The normalisations keep the messages
+in floating-point range and do not change the result. A sequence costs $O(dN_g^2)$ operations. For a learned kernel,
+$\mu$ is the kernel's own stationary law on the grid.
 
-\paragraph{Accuracy.} The grid spacing must resolve the noise term, whose width in $a$ is about $\sqrt{2t}$ at small $t$:
-at $t/T=1/60$ ($t=0.05$) it is $0.32$, eight times the spacing $h=0.04$. With $A=8$ the probability that falls outside the grid is
-negligible. On the Gaussian chain, where the exact score is $-\mathbf Q_t\mathbf x$, grid BP reaches double-precision
-round-off for $t/T\geq1/60$ already with 101 points (\cref{fig:grid}). On the Laplace chain we compare 401 with 801
-points: over 2{,}000 sequences the DSM loss differs by $4\times10^{-11}$ at $t/T=1/60$, and by less at larger $t$
-(\cref{fig:grid-vs-gaussian}).
-% src: figs_v5._grid_gauss_dsm (excess ~1e-30 for t >= 0.05 at 101, 201, 401 points); closure_dsm_2000.csv (grid 401 vs 801)
+\begin{algorithm}[!htbp]
+  \caption{Grid BP: the score of a noisy sequence from a transition kernel.}
+  \label{alg:grid-bp}
+  \begin{algorithmic}[1]
+    \REQUIRE noisy sequence $x_1,\dots,x_d$ at noise level $t$; kernel $K(a'\mid a)$; law $\mu$ of the first site;
+    grid size $N_g$ and half-width $A$
+    \STATE $g_i=-A+(i-1)h$ for $i=1,\dots,N_g$, with $h=2A/(N_g-1)$; weights $w_i=h$, halved at both ends
+    \COMMENT{grid}
+    \STATE $K_{ij}=K(g_i\mid g_j)$, each column rescaled so that $\sum_iw_iK_{ij}=1$ \COMMENT{kernel matrix}
+    \STATE $\ell_k(i)=\mathcal N(x_k;\,e^{-t}g_i,\,\Delta_t)$ for $k=1,\dots,d$ \COMMENT{noise terms}
+    \STATE $f_1=\mu\odot\ell_1$;\quad $c_1=\sum_iw_if_1(i)$;\quad $f_1\leftarrow f_1/c_1$
+    \FOR{$k=2,\dots,d$}
+      \STATE $f_k=\ell_k\odot K(w\odot f_{k-1})$;\quad $c_k=\sum_iw_if_k(i)$;\quad $f_k\leftarrow f_k/c_k$
+      \COMMENT{forward}
+    \ENDFOR
+    \STATE $b_d=\mathbf 1$
+    \FOR{$k=d-1,\dots,1$}
+      \STATE $b_k=K^{\top}(w\odot\ell_{k+1}\odot b_{k+1})$;\quad $b_k\leftarrow b_k\big/\sum_iw_ib_k(i)$
+      \COMMENT{backward}
+    \ENDFOR
+    \FOR{$k=1,\dots,d$}
+      \STATE $m_k=\sum_iw_if_k(i)b_k(i)\,g_i\big/\sum_iw_if_k(i)b_k(i)$ \COMMENT{posterior mean}
+      \STATE $S_k=(e^{-t}m_k-x_k)/\Delta_t$ \COMMENT{score, \cref{eq:tweedie}}
+    \ENDFOR
+    \STATE \textbf{for EM:} $\xi_k(i,j)\propto f_k(j)\,w_jK_{ij}w_i\,\ell_{k+1}(i)\,b_{k+1}(i)$, the posterior of
+    $(a_k,a_{k+1})=(g_j,g_i)$, summed over $k$ and over sequences into $\Xi$; $\log p(\mathbf x)=\sum_k\log c_k$
+    \RETURN $S_1,\dots,S_d$
+  \end{algorithmic}
+\end{algorithm}
 
-\begin{figure}[!htbp]
-  \centering
-  \includegraphics{draft-27nov/fig_grid_gaussian}
-  \caption{Grid BP against the exact score $-\mathbf Q_t\mathbf x$ of the Gaussian chain ($\alpha=0.85$, $d=32$) for
-  three grid sizes: DSM loss above the Bayes loss, median over 2{,}000 sequences. Dotted: the excess that a relative
-  error of double-precision round-off on the score would give.}
-  \label{fig:grid}
-  % src: tools/paper_figs/figs_v5.py::fig_grid_gaussian_dsm (reports/paper-figures/data/grid_gauss_dsm_2000.csv)
-\end{figure}
-
-\section{Learning details}
+\section{Learning}
 \label{app:em}
 
 \begin{figure}[!htbp]
   \centering
   \input{figures/draft/fig_routes.tikz}
-  \caption{Two ways to learn from the same clean sequences. Left: fit the kernel by maximum likelihood; BP then gives
-  the score at any noise level. Right: train a network on the DSM loss of noisy copies of the sequences
-  (\cref{eq:dsm}); it gives the score at the noise levels it was trained on. On the left only the kernel is estimated,
-  and the score follows from BP up to the grid and the error of the kernel; on the right the network estimates the
-  score itself.}
+  \caption{Two ways to learn from clean sequences. Left: fit the kernel by maximum likelihood; BP then gives the score
+  at any noise level. Right: train a network on the DSM loss of noisy copies; it gives the score at the noise levels it
+  was trained on.}
   \label{fig:routes}
 \end{figure}
 
-\paragraph{Data and selection.} Each clean training sequence is noised once, at one of the twelve noise levels, so EM
-sees $n$ noisy sequences in all. The networks instead see the clean sequences and draw fresh noise at every step. Every
-run saves checkpoints (EM iterations, M-steps on clean data or network steps), and every model is tested at the
-checkpoint with the lowest error against the exact score on separate validation sequences. \Cref{fig:summary}c,
-\cref{fig:results}, \cref{fig:clean-vs-em} and the table of \cref{app:field} use one protocol for every model: 8 seeds
-and the same training, validation (256) and test (512) sequences, up to 800 iterations for EM and for the clean fit,
-and up to 32{,}000 steps for the networks. The kernel of \cref{fig:summary}b and the results of \cref{app:families} and
-\cref{app:networks} come from earlier runs, with up to 1{,}200 EM iterations for the mixture and 2{,}400 for the neural
-kernel, 1{,}024 validation and 2{,}048 test sequences; their captions give the seeds. The step curves of
-\cref{fig:summary}d and \cref{app:compute} select no checkpoint and score all of them. Without the exact score, EM can select by the likelihood
-of noisy validation sequences, which BP computes, and a network by its validation loss.
+\paragraph{Protocol.} For EM, each training sequence is noised once, at one of the twelve noise levels; the networks
+see the clean sequences with fresh noise at every step. Every model keeps the checkpoint with the lowest error on
+validation sequences. Without the exact score, EM can select by the likelihood of noisy validation sequences, which BP
+computes, and a network by its validation loss. Within each figure and table of the main text, every model has the
+same seeds and the same training, validation and test sequences, with up to 800 EM iterations and 32{,}000 network
+steps. The kernel families and the other networks (\cref{app:families,app:networks}) come from earlier runs of the same
+design.
 % src: E93/E95 driver_params (n_val 256, n_test 512, em_top 800, clean_top 800, net checkpoints to 32000, seeds 0-7);
-% E02a params_capacity.json (n_val 1024, n_test 2048, EM checkpoints to 1200), E55/E56/E87 params (1024, 2048, ladder to
-% 2400); E94 scores every checkpoint. experiments/e03_baselines.py::_one_view_groups (one noisy view per sequence).
+% E02a params_capacity.json (n_val 1024, n_test 2048, EM to 1200), E55/E56/E87 params (1024, 2048, ladder to 2400).
 
-\paragraph{Training-set sizes and cost.} In the single protocol every model, EM included, is trained at every $n$ from
-32 to 32{,}768. From clean data the transition counts $\Xi$ are computed once, in a few milliseconds, and an M-step then
-costs the same at every $n$. From noisy data every EM iteration runs BP over all $n$ sequences, so its cost grows in
-proportion to $n$: $3.4$\,s at $n=2{,}048$ for the mixture (\cref{app:compute}). At $n=32{,}768$ an EM fit of 800
-iterations took about seven hours per seed on one CPU core, against about twelve minutes for the clean fit of the same
-kernel. At the largest $n$ most runs keep their last checkpoint, EM, clean fits and networks alike (the mixture on the
-field, which converges early, is the exception): their validation error was still falling when they stopped, and the
-curves there are those of a fixed budget.
-% src: E93 wall at n = 32768 (medians over seeds, one process per seed, single-threaded BLAS): kernel_em 6.6 / 7.4 h,
-% mixture_em 7.4 / 7.1 h, kernel_clean 0.20 / 0.19 h (Laplace / field). Share of seeds at the last checkpoint, n = 32768
-% (Laplace / field): kernel_em 1.00 / 1.00, mixture_em 1.00 / 0.00, kernel_clean 0.62 / 0.88, mlp 1.00 / 1.00,
-% transformer 1.00 / 0.88, window 0.75 / 0.88. E63 timing 3.4 s per mixture EM iteration at n = 2048; clean Xi 5 ms.
+\paragraph{M-steps.} The mixture has a closed-form M-step \cite{meng1993maximum}: the weights, means and variances of
+the components are those of the residuals $g_i-\alpha g_j$, weighted by $\Xi_{ij}$ and the responsibilities, and
+$\alpha$ is a weighted least-squares slope. For the log-linear families $Q$ is concave, and a few gradient steps are
+enough. For the neural kernel, the Adam step size is halved whenever $Q$ does not increase.
 
-\paragraph{M-steps.} For the mixture, the M-step is a closed-form update \cite{meng1993maximum}: each component's weight,
-mean and variance are the weighted frequency, mean and variance of the residuals $g_i-\alpha g_j$, with weights $\Xi_{ij}$
-times the component's responsibility, and $\alpha$ is then a weighted least-squares slope. For the Fourier kernel and
-the other log-linear families, $Q$ is concave and its gradient is the observed minus the expected value of each basis
-function, so a few gradient steps per iteration are enough. For the neural kernel, each M-step takes ten Adam steps on
-$Q$, differentiating only through the network and its normalisation on the grid, and halves the step size whenever $Q$
-does not increase.
-
-\section{Learning the kernel from clean and from noisy sequences}
+\paragraph{Clean against noisy sequences.}
 \label{app:clean-vs-em}
+From clean sequences every transition is observed, and maximum likelihood fits the kernel to their histogram; from
+noisy sequences EM fits it to soft counts. The clean fit is better at every $n$, by about an order of magnitude
+(\cref{fig:clean-vs-em}). A noisy sequence says less about the kernel, the more so at large noise, and EM is slow where
+the likelihood is flat; we did not separate the two causes.
+% src: E93 medians, kernel_em / kernel_clean: Laplace 4.7, 6.5, 6.3, 10.9, 10.9, 20.6 (n = 32 ... 32768); field 6.9,
+% 6.8, 8.8, 9.8, 12.7, 28.5; clean below EM 8/8 seeds except Laplace n = 512 (6/8) and field n = 2048, 8192 (7/8)
 
 \begin{figure*}[!htbp]
   \centering
   \includegraphics{fig_clean_vs_em}
-  \caption{The neural kernel learned by EM from noisy sequences (filled) and fitted by maximum likelihood on the clean
-  sequences (open, dashed): DSM loss above the Bayes loss against $n$, for $d=32$, medians over the same 8 seeds,
-  training sequences and test sequences for both. Dotted: the best linear denoiser. The arrow is the price of learning
-  from noisy data at $n=2048$.}
+  \caption{The neural kernel learned by EM from noisy sequences (filled) and by maximum likelihood from clean sequences
+  (open, dashed): DSM loss above the Bayes loss against $n$, $d=32$, medians over the same 8 seeds and sequences.
+  Dotted: the linear denoiser.}
   \label{fig:clean-vs-em}
   % src: tools/paper_figs/figs_v5.py::fig_clean_vs_em_e93 on the frozen E93 outputs (d = 32, n = 32 ... 32768, seeds
   % 0-7): kernel_em (EM ladder to 800) and kernel_clean (maximum-likelihood ladder to 800), both chains
 \end{figure*}
 
-The same neural kernel can be learned in two ways (\cref{sec:kernel-families}). From clean sequences every transition
-$(a_k,a_{k+1})$ is observed, and maximum likelihood fits the kernel to their histogram. From noisy sequences the
-transitions are hidden: the E-step spreads each of them over its posterior, and EM fits the kernel to these soft counts.
-\Cref{fig:clean-vs-em} shows that the clean fit is better at every $n$, on both chains, by a factor between about 5 and
-21 on the Laplace chain and between 7 and 29 on the field.
-
-There are two reasons. The first is information: each training sequence is observed once, at one of the twelve noise
-levels, and at the larger levels the noisy value carries little of the clean one (at $t/T=1/3$ the clean sequence accounts
-for $e^{-2t}\approx14\%$ of the variance of $\mathbf x$), so a noisy sequence says less about the kernel than a clean one.
-The second is optimisation: EM moves slowly where the likelihood is flat, and its runs stop at a fixed number of
-iterations (\cref{app:em}). The growth of the gap with $n$ on both chains is consistent with the second, but we did not
-separate the two. In every comparison of the main text the networks are trained on clean sequences, while the kernel is
-learned from noisy ones.
-% src: E93 medians, kernel_em / kernel_clean: Laplace 4.7, 6.5, 6.3, 10.9, 10.9, 20.6 (n = 32 ... 32768); field 6.9,
-% 6.8, 8.8, 9.8, 12.7, 28.5; clean below EM 8/8 seeds except Laplace n = 512 (6/8) and field n = 2048, 8192 (7/8)
-
-\section{Training time}
+\paragraph{Cost.}
 \label{app:compute}
-
-\begin{figure}[!htbp]
-  \centering
-  \includegraphics{draft-updated/fig_steps}
-  \caption{Step efficiency on the Laplace chain with $n=2048$: DSM loss above the Bayes loss on the test sequences
-  against the number of parameter updates. One update is an EM iteration of the mixture, one Adam step of the neural
-  kernel (ten per EM iteration), or one Adam step of a network on 64 sequences (\cref{app:measures}). Median over 16
-  seeds, the same seeds, data and test sequences for every model.}
-  \label{fig:steps}
-  % src: tools/paper_figs/figs_v5.py fig_steps (E94, outputs/hpc_E94_s*, frozen 23 Nov 2026)
-\end{figure}
-
-On one CPU thread at $n=2048$, an EM iteration takes $3.4$\,s for the mixture and $2.5$\,s for the neural kernel,
-because BP runs over every training sequence; a clean-data iteration of the neural kernel takes $0.5$\,s. An SGD step
-takes $2.5$\,ms for the window CNN and $1.0$\,ms for the MLP. \Cref{fig:steps} counts parameter updates, in the DSM
-loss and with the same 16 seeds, data and test sequences for every model: the median curve of the mixture passes the
-final loss of the window CNN after 20 EM iterations, that of the neural kernel after 200 Adam steps from noisy data and
-100 from clean data; the window CNN is still improving at the end of its 32{,}000 steps (its loss falls by a further 22\%
-between 8{,}000 and 32{,}000 steps), and so are the MLP and the transformer. \Cref{fig:wall} redraws the curves against
-time, with the seconds per update measured on one CPU thread.
-% src: E94 (frozen 23 Nov 2026; tools/core/read_e94.py: G1-G2 pass, P1-P4 confirmed 16/16, 16/16, 16/16, +0.225); window
-% final median 5.56e-3; medians mixture 1.62e-3 at 20 its; energy_em 3.58e-3 at 200; energy_clean 4.04e-3 at 100
-At test time, BP on the 401-point grid takes about $7$\,ms per sequence for all
-twelve noise levels. However, reducing the number of points on the grid notably reduces the time consumed.
-% src: outputs/hpc_E63/timing.csv (E63, tools/core/read_e63.py D1); e63_curves_wall.csv at N = 2048
+On one CPU thread at $n=2{,}048$, an EM iteration takes a few seconds, because BP runs over every training sequence,
+and a network step a few milliseconds. In \cref{fig:summary}d one update is an EM iteration of the mixture, an Adam step
+of the neural kernel (ten per EM iteration) or an Adam step of a network on 64 sequences; \cref{fig:wall} redraws the
+same curves against time. At $n=32{,}768$ an EM fit took about seven hours per seed, the clean fit of the same kernel
+about twelve minutes. At test time, BP on 401 points takes a few milliseconds per sequence for all twelve noise levels.
+% src: E63 timing (outputs/hpc_E63/timing.csv): EM iteration 3.4 s (mixture) and 2.5 s (neural kernel), clean M-step
+% 0.5 s, SGD step 2.5 ms (window) and 1.0 ms (MLP), BP ~7 ms per sequence for twelve levels; E93 wall at n = 32768:
+% kernel_em 6.6 / 7.4 h, kernel_clean 0.20 / 0.19 h (Laplace / field); E94 curves (P1-P4 confirmed).
 
 \begin{figure}[!htbp]
   \centering
   \includegraphics{draft-updated/fig_wall}
-  \caption{The curves of \cref{fig:steps} against wall-clock seconds on one CPU thread ($n=2048$, median over 16
-  seeds), with the seconds per update measured on the same hardware.}
+  \caption{The curves of \cref{fig:summary}d (Laplace chain, $n=2{,}048$, medians over 16 seeds) against wall-clock
+  seconds on one CPU thread.}
   \label{fig:wall}
   % src: tools/paper_figs/figs_v5.py fig_wall (E94 curves x E63 seconds per update)
 \end{figure}
@@ -923,26 +788,19 @@ twelve noise levels. However, reducing the number of points on the grid notably 
 \section{Other kernel families}
 \label{app:families}
 
-\paragraph{Shift families.} Besides the mixture, four families write the log-density of the noise as
+Besides the mixture, four shift families write the log-density of the noise as
 \begin{equation}
   \log\varphi_\theta(\varepsilon)=-\frac{\lambda\varepsilon^2}{2}+\sum_{m=1}^{23}c_m\,b_m(\varepsilon)-\log Z_\theta,
 \end{equation}
-with the basis evaluated on $[-4,4]$ and held constant beyond it, where the quadratic term with learned $\lambda>0$ takes
-over. With $\alpha$ and $\lambda$ each family has 25 parameters, like the mixture. The bases are cubic B-splines with
-equally spaced knots, Gaussian bumps with equally spaced centres, a Fourier series ($\cos(m\pi\varepsilon/4)$ for
-$m\le12$ and $\sin(m\pi\varepsilon/4)$ for $m\le11$) and Legendre polynomials. Splines and bumps are local and can
-bend sharply at one point, as the Laplace peak requires; Fourier and Legendre are global and can only approximate it by
-oscillating.
+with the basis $b_m$ on $[-4,4]$, held constant beyond it, where the quadratic term takes over; with $\alpha$ and
+$\lambda$, each has 25 parameters, like the mixture. The bases are cubic B-splines, Gaussian bumps, a Fourier series and
+Legendre polynomials. The log-linear kernel has no shift form: it writes $\log K_\theta(a'\mid a)$ in a $10\times10$
+basis of B-splines in both arguments (100 parameters).
 
-\paragraph{A kernel without the shift form.} The log-linear kernel writes $\log K_\theta(a'\mid a)$ in a $10\times10$
-basis of B-splines in both arguments, 100 parameters, and is learned like the other log-linear families.
-
-\paragraph{Results.} \Cref{fig:families} shows what each family learns, and \cref{fig:families-error} its error. The
-four bases behave like the mixture: Fourier and Legendre oscillate in the tails, but the tails carry little
-probability, and their excess DSM losses are 0.8 to 1.6 times that of the mixture. All five shift families are
-below the best of six networks at every $n$. The log-linear kernel learns slowly, because its 100 parameters are spread
-over the whole plane, and it is the only kernel that loses to a network, the window CNN. The neural kernel is the
-closest to the true kernel of all the families.
+All shift families learn the Laplace law (\cref{fig:families}); Fourier and Legendre oscillate in the tails, which carry
+little probability. Their losses are close to that of the mixture and below every network (\cref{fig:families-error}).
+The log-linear kernel learns slowly and is the only kernel that a network, the window CNN, beats. The neural kernel is
+the closest to the true kernel.
 % src: tools/core/read_e56.py (E56): P1 16/16, P2 ratios 1.07-1.35, P4 loglinear2d vs window 0/16, P5 Hellinger
 % energy 0.0394 (smallest), shift bases 0.046-0.049, loglinear2d 0.1071
 
@@ -959,10 +817,9 @@ closest to the true kernel of all the families.
 \begin{figure}[!htbp]
   \centering
   \includegraphics{draft-updated/fig_families_error}
-  \caption{DSM loss above the Bayes loss of every kernel family learned by EM, and of the best of the six networks,
-  from $n=128$ (open) and $n=2048$ (filled) sequences. Blue: families with the shift form; purple: families without it.
-  Dotted: the best linear denoiser. Laplace chain, medians over seeds (16 for the kernels, 8 for the networks), same
-  test sequences.}
+  \caption{DSM loss above the Bayes loss of every kernel family learned by EM, and of the most accurate of the six
+  networks, from $n=128$ (open) and $n=2048$ (filled) sequences. Blue: shift families; purple: no shift form. Dotted:
+  the linear denoiser. Laplace chain, medians over seeds (16 for the kernels, 8 for the networks), same test sequences.}
   \label{fig:families-error}
   % src: tools/paper_figs/figs_v5.py::fig_families_error_dsm (E89: E02a mixture rescored, E56, E87 networks, E58 lmmse)
 \end{figure}
@@ -970,9 +827,15 @@ closest to the true kernel of all the families.
 \section{Other networks}
 \label{app:networks}
 
+Every network predicts the noise and is trained by DSM on the clean training sequences, with a noise level drawn from
+the twelve and fresh noise at every step: batch 64, Adam, gradient clipping at 1, 32{,}000 steps. Architecture, learning
+rate and output were chosen on four separate seeds (\cref{tab:networks}). The neural kernel learned by EM is below each
+of the six networks in every seed at every $n$; the BiGRU is the most accurate network from $n=128$ on.
+% src: outputs/E03/params_confirm.json; E89 dsm.csv: E87 networks (8 seeds) against E56 energy, seed-paired, 32/32 cells
+% for each network; medians at 2048: bigru 1.35e-3, transformer 1.49e-3, unet 1.89e-3, window 5.48e-3, mlp 1.88e-2
+
 \begin{table}[!htbp]
-  \caption{The six networks: the hyperparameters screened, the configuration kept, and its number of parameters. Every
-  configuration kept predicts the noise.}
+  \caption{The six networks: hyperparameters screened, configuration kept, learning rate and number of parameters.}
   \label{tab:networks}
   \centering
   \small
@@ -991,67 +854,28 @@ closest to the true kernel of all the families.
   % src: outputs/E03/params_confirm.json (grids), outputs/E03/winners.json, outputs/E03/confirm.csv (n_params)
 \end{table}
 
-\paragraph{Training.} Denoising score matching on the clean training sequences: each example gets a noise level drawn
-from the twelve and fresh noise at every step; batch 64, Adam, gradient clipping at 1, 32{,}000 steps. For each
-architecture, the grid of \cref{tab:networks}, two learning rates and two output parameterisations were screened on
-four separate seeds, and the best configuration was kept for every $n$. Kernels and networks are tested on exactly the
-same sequences.
-% src: outputs/E03/params_confirm.json; tools/paper_figs/make_paper_figures.py::_paired_e03
-
-\paragraph{Results.} \Cref{fig:networks} puts the six networks on one plot with the two kernels learned by EM, in the
-DSM loss above the Bayes loss. The global MLP is the worst at every $n$, and the window CNN stops improving near the best
-linear denoiser. The four sequence models keep improving with $n$, and the BiGRU is the best network from $n=128$ on. The
-neural kernel learned by EM is below each of the six networks in every seed at every $n$.
-% src: E89 dsm.csv: E87 networks (8 seeds) against E56 energy, seed-paired, 32/32 cells for each network; medians at 2048:
-% bigru 1.35e-3, transformer 1.49e-3, unet 1.89e-3, window 5.48e-3, mlp 1.88e-2
-
-\begin{figure}[!htbp]
-  \centering
-  \includegraphics{draft-updated/fig_networks}
-  \caption{The six networks against the mixture and the neural kernel learned by EM: DSM loss above the Bayes loss.
-  Laplace chain, medians over seeds (8 for the networks, 16 for the kernels), same test sequences.}
-  \label{fig:networks}
-  % src: tools/paper_figs/figs_v5.py::fig_networks_dsm (E89: E87 networks, E02a rescored, E56)
-\end{figure}
-
-
 \section{Data that are not first-order Markov}
 \label{app:nonmarkov}
 
-\paragraph{Second-order chains.} $a_k=\phi_1a_{k-1}+\phi_2a_{k-2}+\varepsilon_k$ with Laplace noise,
-$\phi_1=0.85(1-\phi_2)$ so that neighbouring sites keep correlation $0.85$, $\phi_2\in\{-0.3,0,0.1,0.2,0.3,0.4,0.6\}$,
-$d=32$, $n\in\{128,512,2048\}$, 8 seeds, the networks and EM of the Laplace chain. The exact score is grid BP on pairs
-with the true kernel. BP on pairs uses the state $(a_{k-1},a_k)$, a first-order chain, with a mixture kernel on the pair
-learned by the same EM; the learned $\phi_2$ is within $0.01$ of the truth. BP plus a learned correction
-(\cref{fig:nonmarkov}) feeds the posterior mean of first-order BP, with a kernel fitted on the clean sequences, to a
-BiGRU of the recipe of \cref{app:networks}, which outputs a correction to the score and is trained on the DSM loss;
-with the correction at zero it is BP, and its untrained output agrees with BP to $10^{-14}$. It is trained on 512 and
-2{,}048 sequences, 4 seeds. On a hidden-regime chain, whose kernel switches between two laws, it is also below both BP
-and the BiGRU.
-% src: E62 (frozen 6 Nov 2026), E81 (frozen 20 Nov 2026; read_e81 G1 1.5e-14, P1-P5 confirmed), via E89
+\paragraph{Second-order chains.} $a_k=\phi_1a_{k-1}+\phi_2a_{k-2}+\varepsilon_k$ with Laplace $\varepsilon_k$ and
+$\phi_1=0.85(1-\phi_2)$, so that neighbouring sites keep correlation $0.85$, for $\phi_2$ from $-0.3$ to $0.6$. The
+pairs $(a_{k-1},a_k)$ form a first-order chain, so BP on pairs, on a grid of $N_g^2$ points, is exact. EM learns the pair
+kernel $K(a_{k+1}\mid a_{k-1},a_k)$, a mixture on $a_{k+1}-\phi_1a_k-\phi_2a_{k-1}$, as it learns the mixture. BP plus a
+learned correction feeds the posterior mean of first-order BP to a BiGRU, which adds a correction to the score and is
+trained by DSM; at zero correction it is BP (\cref{fig:nonmarkov}).
+% src: E62 (frozen 6 Nov 2026; learned phi2 within 0.01 of the truth), E81 (frozen 20 Nov 2026; read_e81 G1 1.5e-14,
+% P1-P5 confirmed), via E89
 
-\paragraph{Fractional Gaussian noise.} fGn with Hurst index $H$ is the stationary Gaussian sequence with unit variance
-and correlation $r(k)=\frac12\big(|k+1|^{2H}-2|k|^{2H}+|k-1|^{2H}\big)$ at lag $k$, first-order Markov only at
-$H=\frac12$, where it is white noise. We use $H\in\{0.3,0.5,0.6,0.7,0.8,0.9\}$, $d=32$, $n=2048$, 8 seeds. The data are
-Gaussian, so the exact score is linear, $\mathbf S_t(\mathbf x)=-(e^{-2t}\boldsymbol\Sigma+\Delta_t\mathbf I)^{-1}
-\mathbf x$ with $\Sigma_{ij}=r(|i-j|)$, and so is the score of any Gaussian chain. The closest first-order chain matches
-$r(1)$, the closest second-order chain $r(1)$ and $r(2)$; their scores give the two lines of
-\cref{fig:nonmarkov-delta}b in closed form, and $\delta$, the Kullback--Leibler divergence per site from the data to the
-closest first-order chain, is one between Gaussian laws. First-order EM--BP is within 1.4 to 6.8\% of the best
-first-order chain at every $H\neq\frac12$: the kernel is learned as well as the model allows. The window CNN is below it
-in every seed at $H=0.3$, $0.7$, $0.8$ and $0.9$, and in 5 of 8 at $H=0.6$, already at $\delta=2.6\times10^{-3}$ nats per
-site. BP on pairs is below first-order BP in every seed at every $H\neq\frac12$, and below the CNN in every seed at
-$H=0.6$ and $0.9$.
-
-\paragraph{The distance to first-order Markov.} \Cref{fig:nonmarkov-delta}a puts the second-order chains and fGn on one
-axis, $\delta$. On the second-order chains the advantage of the first-order kernel shrinks steadily as $\delta$ grows;
-fGn falls off this curve, because its correlations extend over many lags, so that the best first-order chain is further
-from the data, in denoising loss, than on a second-order chain at the same $\delta$. What sets the break-even point is
-that loss, not $\delta$. Two other departures, a global latent variable and long-range couplings, were measured only in
-the relative score error, with the same steady decline as on second-order chains.
+\paragraph{Fractional Gaussian noise.} The stationary Gaussian sequence with unit variance and correlation
+$r(k)=\frac12\big(|k+1|^{2H}-2|k|^{2H}+|k-1|^{2H}\big)$ at lag $k$; it is first-order Markov only at $H=\frac12$, where
+it is white noise. Its score is linear and known exactly, and so are those of the closest first-order chain, which
+matches $r(1)$, and of the closest second-order chain, which matches $r(1)$ and $r(2)$: they give the two lines of
+\cref{fig:nonmarkov-delta}b. $\delta$ is the Kullback--Leibler divergence per site from the data to the closest
+first-order chain. First-order EM--BP comes within a few percent of the closest first-order chain at every $H$: the
+kernel is learned as well as the model allows.
 % src: E83 (frozen 19 Nov 2026) via E89: first/floor1 1.014-1.068; window < first 8/8 at H=0.3,0.7,0.8,0.9, 5/8 at 0.6;
 % pair < first 8/8 at H != 0.5; pair < window 8/8 at H = 0.6, 0.9 (4/8 at 0.7, 0.8; 0/8 at 0.3). Calibration delta from
-% E62.json / E83.json. Thesis exp_21_clean for the global-latent and long-range families (relative error only).
+% E62.json / E83.json.
 
 \begin{figure*}[!htbp]
   \centering
@@ -1067,13 +891,10 @@ the relative score error, with the same steady decline as on second-order chains
 \section{The Allen--Cahn field}
 \label{app:field}
 
-\paragraph{What the field looks like.} \Cref{fig:field} shows the chain of \cref{sec:allen-cahn}. The potential has two
-wells at $\phi=\pm1$ (a). At $\Theta=0.3$ a sample sits in one well or the other and jumps between them; at $\Theta=2$
-the heat dominates and the field looks like a Gaussian chain (b). The one-site law at low and high temperature (c). The exact kernel at $\Theta=0.3$ changes shape with the current value
-$a$: broad between the wells, skewed towards the well from $a=0.6$, narrow and one-sided inside it (d). A shift family
-can move the centre of $K(a'\mid a)$ with $a$, but not its shape. We work with the standardised field $a=\phi/s$, which
-has unit variance, and choose the lattice spacing so that neighbouring sites have correlation $0.85$ at each
-temperature.
+We use the standardised field $a=\phi/s$, and choose the lattice spacing so that neighbouring sites have correlation
+$0.85$ at each temperature. At $\Theta=0.3$ a sequence sits in one well and jumps between them; at $\Theta=2$ it looks
+like a Gaussian chain (\cref{fig:field}b). The exact kernel changes shape with the current value (\cref{fig:field}d),
+which a shift family cannot follow.
 % src: outputs/E32/cells.json (h = 1, 0.419, 0.226, 0.150 at Theta = 0.3, 0.5, 1, 2; rho1 0.848-0.850)
 
 \begin{figure*}[!htbp]
@@ -1086,27 +907,19 @@ temperature.
   % src: closed form and exact sampling (E32 cells), tools/paper_figs/figs_v2.py::fig_field
 \end{figure*}
 
-\paragraph{More kernels.} All are learned by EM through BP from noisy sequences. The \emph{site energy} (5 parameters)
-has the form of the lattice energy, $K(a'\mid a)\propto\exp(-(a'-a)^2/2\gamma-f(a)-f(a'))$ with $f$ a polynomial of
-degree four. The \emph{tilted spline} (25) is a random walk tilted by a learned function of $a'$. The \emph{free mixture}
-(24) is a mixture of four Gaussians for the pair $(a,a')$, read as a conditional law. The \emph{log-linear} kernel
-(100) and a \emph{mixture density network} (1{,}516) know nothing about the field. The neural kernel (337
-parameters) and the shift mixture (25) are those of \cref{sec:kernel-families}. The networks of \cref{tab:field} are the global MLP, the window CNN and the transformer of the main text, trained
-by DSM on the clean sequences. Every model of the table has the same 8 seeds, training sequences and test sequences.
-
-\paragraph{Results.} \Cref{tab:field} gives the excess DSM loss of every model, with the Bayes loss of each temperature.
-Every kernel whose shape can change with $a$ is below each of the three networks at every temperature, including the
-ones that know nothing about the field, the log-linear kernel and the MDN. The shift mixture is at the loss of the best
-linear denoiser at every temperature, as on the field of the main text. The site energy, which has the right form, is
-the most accurate model everywhere, and the neural kernel is below the window CNN in at least 7 of 8 seeds at every
-temperature.
+All kernels of \cref{tab:field} are learned by EM through BP from noisy sequences. The site energy (5 parameters) has
+the form of the lattice energy, $K(a'\mid a)\propto\exp\big(-(a'-a)^2/2\gamma-f(a)-f(a')\big)$ with $f$ a polynomial
+of degree four. The tilted spline (25) is a random walk tilted by a learned function of $a'$. The free mixture (24) is a
+mixture of four Gaussians on $(a,a')$, read as a conditional law. The log-linear kernel (100) and a mixture density
+network (1{,}516) know nothing about the field. Every kernel whose shape can change with the current value is below each
+network at every temperature; the site energy is the most accurate model, and the shift mixture stays at the loss of the
+linear denoiser.
 % src: E95 (frozen 24 Nov 2026; tools/core/read_e95.py: P1-P4 confirmed): worst kernel/best network 0.50, 0.45, 0.25, 0.31;
 % shift mixture / lmmse 1.007, 1.001, 1.007, 1.020; neural kernel < window 8, 7, 8, 8 of 8 seeds
 
 \begin{table}[!htbp]
-  \caption{Allen--Cahn field: excess DSM loss ($\times10^{-3}$) from 2{,}048 training sequences, medians over 8 seeds, the
-  same seeds, training sequences and test sequences for every model. Kernels: learned by EM from noisy sequences, used
-  inside BP. Networks: DSM on the clean sequences. Last row: the Bayes loss itself.}
+  \caption{Allen--Cahn field: excess DSM loss ($\times10^{-3}$) from 2{,}048 training sequences, medians over the same
+  8 seeds and sequences for every model. Kernels: EM from noisy sequences. Networks: DSM. Last row: the Bayes loss.}
   \label{tab:field}
   \centering
   \small
@@ -1118,46 +931,30 @@ temperature.
 \section{The DNA hairpin}
 \label{app:hairpin}
 
-\paragraph{Data.} The extension of the DNA hairpin 20R55/4T in an optical force clamp \cite{woodside2006nanomechanical},
-as distributed with the constant-force optical-trap example of the \texttt{pymbar} package: 50{,}000 points every
-0.1\,ms at each force. We use the force 13.24\,pN, at which the folded and the unfolded state are the most evenly
-visited, and keep every fourth point (0.4\,ms; 12{,}500 points). The recording is cut in time into three contiguous
-blocks, training (the first 60\%), validation (the next 10\%) and test (the last 30\%), and standardised with the mean
-and standard deviation of the training block.
+\paragraph{Data.} The extension of the hairpin 20R55/4T at 13.24\,pN \cite{woodside2006nanomechanical}, from the
+optical-trap example of the \texttt{pymbar} package, every 0.4\,ms ($12{,}500$ points). The recording is cut in time into
+training (first 60\%), validation (10\%) and test (30\%) blocks, and standardised with the training block.
 
-\paragraph{From a measured window to a noise level.} A measured value is $y_k=a_k+\sigma z_k$: the hidden chain plus
-white instrument noise. When the autocovariance of the chain is geometric, $C_j=V\gamma^j$ for $j\ge1$, then
-$C_0=V+\sigma^2$ and $\sigma^2=C_0-C_1^2/C_2$; on the training block this gives $\sigma=0.41$, used for every window.
-Scaled by $(1+\sigma^2)^{-1/2}$, a measured window is a noisy sequence of \cref{eq:ou_corruption} at
-$t_0=\frac12\log(1+\sigma^2)$, so EM learns the kernel of the hidden chain from measured windows as it does from noisy
-sequences. For the DSM loss the measured window plays the clean sequence: it is noised as
-$x_k=e^{-t}y_k+\sqrt{\Delta_t}\,\xi_k$, and BP runs on the hidden chain with
-$\ell_t(x_k\mid a_k)=\mathcal N(x_k;e^{-t}a_k,e^{-2t}\sigma^2+\Delta_t)$.
+\paragraph{Noise level.} If the hidden chain has autocovariance $C_j=V\gamma^j$ for $j\ge1$, the measured sequence
+has $C_0=V+\sigma^2$, so $\sigma^2=C_0-C_1^2/C_2$; on the training block $\sigma\approx0.4$. Scaled by
+$(1+\sigma^2)^{-1/2}$, a measured window is a noisy sequence at $t_0=\frac12\log(1+\sigma^2)$, and EM runs on it
+unchanged. For the DSM loss the measured window plays the clean sequence, $x_k=e^{-t}y_k+\sqrt{\Delta_t}\,\xi_k$, and BP
+uses $\ell_t(x_k\mid a_k)=\mathcal N(x_k;e^{-t}a_k,e^{-2t}\sigma^2+\Delta_t)$.
+% src: sigma 0.413 (sigma^2 0.170 of the standardised variance)
 
-\paragraph{Windows and models.} Windows have $d=32$ sites (12.8\,ms). The training pool holds every window that starts at
-a multiple of 8 sites inside the training block, 934 overlapping windows; the 39 validation and 117 test windows do not
-overlap, and each is scored with 8 noise draws per level. Each of 8 seeds draws the $n$ training windows from the pool,
-the initialisations and the validation and test noise; the test windows are the same for every seed and model. The
-neural kernel (337 parameters) and the free mixture (24) are learned by EM through BP on 401 points over $[-8,8]$;
-rescoring the neural kernel on 801 points changes its test loss by a relative $5\times10^{-7}$. The networks are those
-of \cref{tab:networks}, trained by DSM on the measured windows for up to 32{,}000 steps. Every model keeps the
-checkpoint with the lowest validation DSM loss. The best linear denoiser uses the mean and covariance of all 934 windows
-of the pool.
-
-\paragraph{Results.} \Cref{tab:hairpin}. The two kernels are the two most accurate models at every $n$. From 16
-windows the neural kernel is more accurate than the transformer, the window CNN and the global MLP trained on 256, and
-the BiGRU needs between 64 and 128 windows to reach it. The neural kernel is below the transformer, the window CNN and
-the global MLP in all 8 seeds at every $n$, and below the BiGRU in all 8 seeds up to $n=64$ and in 7 of 8 at $n=128$
-and $256$, where their medians differ by about half a percent. Both kernels are more than 11\% below the best linear
-denoiser from 16 windows on, although it is estimated from all 934: with two states, the data are far from Gaussian.
+\paragraph{Windows and models.} Windows have $d=32$ sites: 934 overlapping training windows, 39 validation and 117 test
+windows, each scored with 8 noise draws per level. Each of 8 seeds draws the $n$ training windows. The kernels are
+learned by EM through BP on 401 points, the networks of \cref{tab:networks} by DSM on the measured windows, and the
+linear denoiser uses all 934 training windows. The BiGRU comes closest to the neural kernel, within about half a percent
+from 128 windows on.
 % src: research repo E98 (frozen 29 Nov 2026; tools/core/read_e98.py: G1-G3 ok, P1-P3 confirmed, P4 falsified);
-% tools/paper_figs/tab_real.py (research repo 6658439: seed counts, gaps); sigma 0.413 (sigma^2 0.170); grid check 4.86e-7
+% tools/paper_figs/tab_real.py (6658439); neural kernel below the BiGRU 8/8 up to n = 64, 7/8 at 128 and 256; grid
+% check (801 points) 4.86e-7 relative
 
 \begin{table}[!htbp]
-  \caption{DNA hairpin: test DSM loss from $n$ training windows, medians over 8 seeds, with the same seeds, training
-  windows and test windows for every model. Kernels: learned by EM from the measured windows, used inside BP.
-  Networks: DSM on the measured windows. Last row: the best linear denoiser, from all 934 windows of the training
-  pool. The Bayes loss of real data is unknown.}
+  \caption{DNA hairpin: test DSM loss from $n$ training windows, medians over the same 8 seeds and windows for every
+  model. Kernels: EM from the measured windows. Networks: DSM on the measured windows. Last row: the linear denoiser,
+  from all 934 training windows. The Bayes loss of real data is unknown.}
   \label{tab:hairpin}
   \centering
   \small
@@ -1169,52 +966,26 @@ denoiser from 16 windows on, although it is estimated from all 934: with two sta
 \section{Calcium imaging}
 \label{app:calcium}
 
-\paragraph{Data.} The training set of the Spikefinder challenge \cite{berens2018community}: ten datasets of
-fluorescence traces at 100\,Hz, which differ in calcium indicator and recording conditions. Per neuron we average
-blocks of four samples (25\,Hz), subtract a running 10th percentile over 30\,s, which removes slow drifts of the
-baseline, and divide by the standard deviation of the result. The noise level $\sigma$ of each neuron follows from its
-autocovariances at lags 0 to 2, as for the hairpin (\cref{app:hairpin}), clipped to $[0.05,0.95]$. Windows have $d=32$
-sites (1.28\,s), do not overlap, and are clipped at $\pm13.5$.
+\paragraph{Data.} The training set of the Spikefinder challenge \cite{berens2018community}: ten datasets at 100\,Hz,
+which differ in indicator and recording conditions. Per neuron we average blocks of four samples (25\,Hz), remove slow
+drifts of the baseline with a running 10th percentile over 30\,s, and standardise. The noise level of each neuron
+follows from its autocovariances, as for the hairpin. Windows of $d=32$ frames do not overlap.
 
-\paragraph{Splits and models.} Each of four seeds splits the neurons of every dataset: 30\% of them are test neurons,
-with up to 2{,}048 test windows; 512 windows of the other neurons are the validation set, and the $n$ training windows
-are drawn from the rest, so every model is tested on neurons it has not seen. Each window enters EM at the $t_0$ of its
-own neuron, and BP uses 561 points over $[-14,14]$. Models, training and selection are those of the hairpin; the best
-linear denoiser uses all the training-neuron windows of the split, and \cref{tab:calcium} divides the loss of every
-model by its loss, so that the ten datasets can be pooled. One free-mixture fit (dataset 7, $n=32$, one split) failed,
-BP losing all mass on the grid; that dataset is left out of the free mixture's median at $n=32$.
-
-\paragraph{Results.} \Cref{tab:calcium}. With 16 training windows a kernel is the most accurate of the six models in 7
-of the 10 datasets, and in the median over datasets both kernels are below the best linear denoiser, which sees every
-training window, while every network is above it. From $n=64$ to 512 the kernels improve by about 1\%, the transformer
-by 6\% and the BiGRU by 10\%: the transformer overtakes the kernels at $n=64$, the BiGRU at $n=128$, and at $n=512$
-both are about 8\% below them. This is the misspecified kernel of \cref{sec:nonmarkov}: it learns the best first-order
-chain from few windows and stops there, while the networks, which are not limited to first order, keep learning.
-Fluorescence is first order only approximately, and one kernel serves all the neurons of a dataset. Synthetic calcium
-chains with an exact score, with one departure from first order added at a time, show which ones matter. On the base
-chain the first-order kernel is the most accurate model in every seed at every training-set size, from 32 to 2{,}048
-sequences; with slower decay, still a first-order chain, it is the most accurate in every seed from 128 sequences on,
-and with saturation of the indicator in every seed up to 128 sequences and in most at 512. A rise over several frames or
-bursts of spikes, both of which make the chain second order, leave it on a floor that more data do not lower, and the
-BiGRU is then the most accurate model from 128 sequences on. On the recordings, adding the second lag does not close the
-gap: a second-order chain with a mixture kernel, learned by EM through BP on pairs as in
-\cref{app:nonmarkov}, is below the same kernel without the second lag in only 2 of the 10 datasets at $n=512$, and
-below the BiGRU in none. What the networks exploit is therefore not a second lag; richer latent chains are the natural
-next step (\cref{sec:discussion}).
+\paragraph{Splits and models.} Each of four seeds splits the neurons of every dataset: 30\% are test neurons, and the
+validation and training windows come from the others, so every model is tested on neurons it has not seen. Each window
+enters EM at the noise level of its neuron, and BP uses 561 points over $[-14,14]$. Models and selection are those of
+the hairpin. \Cref{tab:calcium} divides each loss by that of the dataset's linear denoiser, so that the ten datasets can
+be pooled. One free-mixture fit failed, BP losing all mass on the grid; that dataset is left out of the free mixture's
+median at $n=32$.
 % src: research repo E96 (frozen 26 Nov 2026; tools/core/read_e96.py: G1 ok, G2 one free4 cell missing; P2 P3
-% confirmed, P1 P4 falsified); tools/paper_figs/tab_real.py (median ratios, kernel-lowest counts); E97 (frozen 29-30 Nov
-% 2026; read_e97.py: G2 ok, P1-P4 falsified; pair < pair0 in datasets 4, 7 at n = 512; pair < bigru in none)
-% E99 (synthetic calcium ladder, frozen 3 Dec 2026; read_e99.py G2 formally failed, but tools/core/e99_dsm.py shows 23/24
-% R0 energy fits bit-identical to E84's, the gap being the seed-free test bundle of amendment A2) in the excess DSM loss
-% (tools/core/e99_dsm.py, research commit ca53172): energy lowest 8/8 seeds at every n on R0; R1 8/8 from n = 128; R4 8/8 at n = 32, 128,
-% 5/8 at 512, 3/8 at 2048; R2 and R5 bias floor (2048/512 ratio 0.98, 0.97), bigru lowest 8/8 from n = 128. The pair-state
-% kernel of E99 is not cited (floors on R2/R5, possibly its 141-point pair grid).
+% confirmed, P1 P4 falsified); tools/paper_figs/tab_real.py; sigma clipped to [0.05, 0.95], windows clipped at 13.5;
+% test windows up to 2,048 per split, 512 validation windows
 
 \begin{table}[!htbp]
-  \caption{Calcium imaging, the ten Spikefinder datasets: test DSM loss divided by that of the dataset's best linear
-  denoiser (below 1: more accurate than it), median over the datasets of the mean over 4 neuron splits. Kernels:
-  learned by EM from the fluorescence windows, used inside BP. Networks: DSM on the same windows. Last row: the number
-  of datasets in which a kernel is the most accurate of the six models.}
+  \caption{Calcium imaging, the ten Spikefinder datasets: test DSM loss divided by that of the dataset's linear
+  denoiser (below 1: more accurate than it), median over the datasets of the mean over 4 neuron splits. Kernels: EM
+  from the fluorescence windows. Networks: DSM on the same windows. Last row: the number of datasets in which a kernel
+  is the most accurate of the six models.}
   \label{tab:calcium}
   \centering
   \small
@@ -1227,53 +998,33 @@ next step (\cref{sec:discussion}).
 \label{app:video}
 
 \paragraph{Data.} The synthetic chain is $\mathbf z_{k+1}=\rho R_\theta\mathbf z_k+b\,\boldsymbol\varepsilon_k$ in two
-dimensions, with $R_\theta$ the rotation by $\theta=0.35$\,rad, $\rho=0.93$, $b=0.25$ and the two entries of
-$\boldsymbol\varepsilon_k$ independent and Laplace; its exact score is grid BP with the true kernel on $72^2$ points over
-$[-5,5]^2$. Its posterior means are close to linear (the best linear denoiser is within 2\% of the exact score), so it
-tests data efficiency and length rather than non-Gaussian structure. Alanine dipeptide: the backbone dihedral angles
-$(\phi,\psi)$ of three molecular-dynamics trajectories of 250\,ns \cite{nuske2017markov,wehmeyer2018time}, every 10\,ps,
-each angle cut at its least populated value so that every basin is one interval. The hairpin is the recording of
-\cref{app:hairpin}, every 0.4\,ms. The colloid: tracks of 110 particles in a periodic laser field, recorded at 25\,Hz
-\cite{rusch2025intermediate} (laser power 1\,W, measurement 043); the position along the normal to the fringes, taken
-modulo the period and cut at the barrier, every eighth frame (0.32\,s), first 30{,}000 frames of each particle. A particle
-in a periodic drift is a first-order chain in this phase. The alanine and hairpin recordings are cut in time into
-training, validation and test blocks (60, 10 and 30\%), the colloid's particles into the same three groups; the real data
-are standardised with the mean and standard deviation of the training data.
+dimensions, with $R_\theta$ a rotation ($\theta=0.35$, $\rho=0.93$, $b=0.25$) and independent Laplace entries of
+$\boldsymbol\varepsilon_k$; its exact score is grid BP with the true kernel. It is close to linear, so it tests data
+efficiency and clip length rather than non-Gaussian structure. Alanine dipeptide: the two backbone dihedral angles from
+three trajectories of 250\,ns \cite{nuske2017markov,wehmeyer2018time}, every 10\,ps. The hairpin: the recording of
+\cref{app:hairpin}. The colloid: the position of 110 particles across the fringes of a periodic laser field
+\cite{rusch2025intermediate}, modulo the period, every 0.32\,s. The real recordings are split in time (the colloid by
+particle) into training, validation and test sets of 60, 10 and 30\%, and standardised with the training data.
+% src: synth exact score on 72^2 points over [-5,5]^2 (lmmse within 2% of it); alanine angles cut at their least
+% populated value; colloid laser power 1 W, measurement 043, every eighth frame, first 30,000 frames per particle.
 
-\paragraph{Clips and models.} Models are trained on clips of $d=32$ frames and tested on clips of 32 and of 96 frames.
-The training pool holds every clip that starts at a multiple of 4 frames inside the training data; each of 8 seeds draws
-the $n$ training clips from it. The validation (128 clips) and test sets (512 clips of 32 frames and 128 of 96, two noise
-draws per level) are the same for every seed and model. The kernel is $K(\mathbf z'\mid\mathbf z)\propto
-e^{-E(\mathbf z,\mathbf z')}$ with $E$ a network on $(\mathbf z,\mathbf z',\mathbf z'-\mathbf z)$ with two hidden layers of
-width 64 (4{,}481 parameters in one dimension, 4{,}673 in two), normalised on a grid of 241 points in one dimension and
-$48^2$ in two, and learned by maximum likelihood from the transitions of the training clips, as from clean sequences in
-\cref{app:clean-vs-em}; BP on the grid gives the score. On the hairpin and the colloid, a second kernel is that of a
-hidden chain seen through white noise of learned variance, learned by the exact likelihood of the training clips, as in
-\cref{app:hairpin}. The U-Net is a DDPM U-Net over time (744{,}000 parameters); the transformers are that of
-\cref{tab:networks}, with its relative position bias or with absolute sinusoidal positions, as in video diffusion
-transformers. The networks are trained by DSM for up to 32{,}000 steps, and every model keeps the checkpoint with the
-lowest validation DSM loss. The reference is the exact score on the synthetic chain and, on the real data, the best
-linear denoiser of a stationary process with the mean and covariance of the training data, for each clip length.
-
-\paragraph{Results.} \Cref{tab:video}. In the median over seeds, our model (on the hairpin and the colloid, the better
-of the two kernels) is the most accurate at every $n$ on all four sequences, for clips of 32 and of 96 frames. Against
-each network it is lower in at least 6 of the 8 seeds at $n=16$, 64 and 256 on every sequence, and in all 8 on all but
-alanine. On the synthetic chain it is within 0.2\% of the exact score from 256 clips on, while the U-Net is 1\% away at
-4{,}096. The networks come within 1\% of the kernel only on alanine and the colloid: from 1{,}024 clips for the
-transformer with relative positions, and at 4{,}096 for the transformer with absolute positions and, on the colloid, the
-U-Net. On clips of 96 frames the kernel's ratio to the reference
-is that of 32 frames within about 2\% on the synthetic chain, alanine and the hairpin (within 0.6\% from 64 clips on) and rises
-by 4 to 8\% on the colloid; the U-Net's changes by $-3$ to $+9\%$, the transformer's by $+11\%$ to a factor 2.2 with
-relative positions and by a factor 1.3 to 5 with absolute positions.
+\paragraph{Clips and models.} Models are trained on clips of 32 frames and tested on clips of 32 and of 96 frames, the
+same for every seed and model. The energy of the kernel is a network on $(\mathbf z,\mathbf z',\mathbf z'-\mathbf z)$
+with two hidden layers of 64 units, normalised on a grid (241 points in one dimension, $48^2$ in two) and fitted by
+\cref{eq:clean-ml}. On the hairpin and the colloid a second kernel is that of a hidden chain seen through white noise of
+learned variance, as in \cref{app:hairpin}. The networks are a DDPM U-Net over time and the transformer of
+\cref{tab:networks}, with relative or with absolute positions, as in video diffusion transformers. \Cref{tab:video}
+divides each loss by that of a reference: the exact score on the synthetic chain, and on real data the linear denoiser
+of a stationary process with the mean and covariance of the training data.
 % src: research worktree msd-e106 (branch claude/e106-real-chains-2026-12-01), E106 frozen 2 Dec 2026;
-% tools/core/read_e106.py (G1-G4 pass; P1 P3 P4 confirmed; P2 falsified on the colloid only); tools/paper_figs/tab_e106.py (8c30686)
+% tools/core/read_e106.py (G1-G4 pass; P1 P3 P4 confirmed; P2 falsified on the colloid only); tools/paper_figs/tab_e106.py
+% (8c30686). Kernel 4,481 (1-D) / 4,673 (2-D) parameters, U-Net 744k; 128 validation clips, 512 + 128 test clips.
 
 \begin{table*}[!htbp]
-  \caption{Sequences of frames: test DSM loss divided by that of the reference (the exact score on the synthetic chain,
-  the best linear denoiser on the real data, at the same clip length), medians over 8 seeds, with the same seeds,
-  training clips and test clips for every model. Every model is trained on clips of 32 frames. Kernels: learned by
-  maximum likelihood from the training clips, used inside BP; ``+ noise'': on a hidden chain with learned noise. Networks:
-  DSM. The hairpin recording holds about 1{,}900 training clips.}
+  \caption{Sequences of frames: test DSM loss divided by that of the reference, medians over the same 8 seeds and clips
+  for every model. Every model is trained on clips of 32 frames. Kernels: maximum likelihood from the training clips;
+  ``+ noise'': on a hidden chain with learned noise. Networks: DSM. The hairpin recording holds about 1{,}900 training
+  clips.}
   \label{tab:video}
   \centering
   \small
