@@ -382,7 +382,7 @@ inference, or learning the whole denoiser from examples.
 \label{sec:results}
 Every model is trained on $n$ sequences and keeps the checkpoint with the lowest error on separate validation
 sequences; EM sees one noisy copy of each sequence, the networks see the clean sequences. On the Laplace chain
-(\cref{fig:results}a) both kernels learned by EM are below every network at every $n$, and the neural kernel is below
+(\cref{fig:results}a, \cref{tab:all}) both kernels learned by EM are below every network at every $n$, and the neural kernel is below
 each network in every seed, although the networks are trained on clean data. The global MLP is the furthest above. The
 window CNN stops improving near the best linear denoiser: this is the locality limit of \cref{sec:gaussian}. The
 transformer improves for longer but also levels off, from $n=8{,}192$ on, and its gap to the kernels widens with $n$.
@@ -440,6 +440,21 @@ scarce. The fix extends to higher orders, at the cost of another dimension on th
   % dataset 7, splits 0-3; (d) mdshare alanine with E106's angle cuts, trajectory 0, frames 50,000-52,000 at 10 ps
 \end{figure*}
 
+\begin{table*}[t]
+  \caption{Test DSM loss of every model, from few and from many training sequences ($n$) of $d=32$ sites, with the same
+  seeds, training sequences and test sequences for every model of a column. The neural kernel is learned by EM from
+  noisy sequences and used inside BP; the networks are trained with the DSM loss. Laplace chain, Allen--Cahn field
+  ($\Theta=0.3$) and DNA hairpin: medians over 8 seeds. Calcium imaging: mean over the ten Spikefinder datasets of the
+  mean over 4 neuron splits. Last row: the Bayes loss, unknown for real data. Lowest model in each column in bold.}
+  \label{tab:all}
+  \centering
+  \small
+  \input{figures/draft-dec05/tab_all_dsm.tex}
+  % src: tools/paper_figs/tab_all.py (research repo aae4ef9) on E93 (d = 32), E98 and E96, all frozen. Neural kernel /
+  % best network in DSM loss: Laplace 0.971 (window), 0.993 (transformer); field 0.998 (window), 0.996 (transformer);
+  % hairpin 0.943 (window), 0.985 (transformer); calcium 0.973 (transformer), 1.113 (transformer lowest at n = 512).
+\end{table*}
+
 We now turn to a simulated physical field, a molecular simulation and three laboratory recordings
 (\cref{fig:applications}).
 
@@ -463,7 +478,7 @@ on the Laplace chain. Over time the field forms domains in one well or the other
 and annihilate (\cref{fig:applications}a); a sequence is a snapshot of $d$ neighbouring sites.
 % src: outputs/E32/cells.json (rho1 = 0.848 at T0.3_h1)
 
-\Cref{fig:results}b compares the same models. The mixture of \cref{sec:kernel-families} assumes the shift structure:
+\Cref{fig:results}b and \cref{tab:all} compare the same models. The mixture of \cref{sec:kernel-families} assumes the shift structure:
 the law of $a_{k+1}-\alpha a_k$ is the same whatever $a_k$, which is not true on the field. Averaged over the current
 value, however, $a_{k+1}-\alpha a_k$ is almost Gaussian, so the best kernel of the shift form is close to a Gaussian
 chain, and BP with a Gaussian chain is a linear denoiser. The mixture therefore stays at the loss of a linear denoiser,
@@ -479,23 +494,11 @@ the true kernel (\cref{fig:applications}a, bottom).
 % 6.7 at 2048 (8/8 each); transformer 23.0 at 32768; kernel_em below every network 8/8 from n = 128; at n = 32 the
 % window CNN is level with the neural kernel (median ratio 1.1, 5/8 seeds).
 
-\Cref{tab:field} adds three higher temperatures and more kernels, defined in \cref{app:field}: every kernel whose shape can change with the current
+\Cref{app:field} adds three higher temperatures and more kernels: every kernel whose shape can change with the current
 value beats each of the networks, which are trained on the clean sequences, and a kernel with the form of the lattice energy, with five
 parameters, is the most accurate of all. A diffusion U-Net with $1.2\times10^{7}$ parameters, trained on the clean
 sequences, needs four times more data than the neural kernel to reach the same error.
 % src: figures/tab_field.tex; E55 finished cells (U-Net at N=8192 reaches the kernel's N=2048 error in every cell)
-
-\begin{table}[t]
-  \caption{Allen--Cahn field: excess DSM loss ($\times10^{-3}$) from 2{,}048 training sequences, medians over 8 seeds, the
-  same seeds, training sequences and test sequences for every model. Kernels: learned by EM from noisy sequences, used
-  inside BP. Networks: DSM on the clean sequences. Last row: the Bayes loss itself.}
-  \label{tab:field}
-  \centering
-  \small
-  \setlength{\tabcolsep}{3.5pt}
-  \input{figures/draft/tab_field_dsm.tex}
-  % src: tools/paper_figs/tab_e95.py on outputs/hpc_E95_*/rows.csv (E95, frozen 24 Nov 2026)
-\end{table}
 
 \subsection{A DNA hairpin in an optical trap}
 \label{sec:hairpin}
@@ -510,7 +513,7 @@ $d=32$ sites from contiguous blocks of the recording, train on the first 60\%, s
 last 30\%, and report the DSM loss itself, since the Bayes loss of real data is unknown. The two kernels learned by EM,
 with a few hundred parameters at most, are the two most accurate denoisers at every training-set size: from only a
 handful of windows the neural kernel is below the window CNN, the transformer, the global MLP and the best linear
-denoiser in every seed, and it stays below every network as the training set grows (\cref{tab:hairpin}). The learned
+denoiser in every seed, and it stays below every network as the training set grows (\cref{tab:all}; every $n$ and two more models in \cref{tab:hairpin}). The learned
 kernel shows the two states and the hops between them (\cref{fig:applications}b, bottom).
 % src: E98 file, 13.24 pN, every 4th point: histogram modes 511.5 and 528.4 nm, fraction above their midpoint 0.50;
 % sigma^2 = 0.170 of the standardised variance (E98 moment estimate, app:hairpin).
@@ -519,19 +522,6 @@ kernel shows the two states and the hops between them (\cref{fig:applications}b,
 % seed medians: energy 0.2518 at n = 16 (337 params) vs window 0.2670, transformer 0.2703, MLP 0.3911, lmmse 0.2841;
 % n = 16 ... 256, energy below window/MLP/transformer 8/8 seeds at every n (BiGRU, appendix network: 7/8 at n >= 128);
 % free4 below energy at n = 16 in 7/8 seeds (medians 0.2509 vs 0.2518), the two within 0.4% at every n.
-
-\begin{table}[t]
-  \caption{DNA hairpin: test DSM loss from $n$ training windows, medians over 8 seeds, with the same seeds, training
-  windows and test windows for every model. Kernels: learned by EM from the measured windows, used inside BP.
-  Networks: DSM on the measured windows. Last row: the best linear denoiser, from all 934 windows of the training
-  pool. The Bayes loss of real data is unknown.}
-  \label{tab:hairpin}
-  \centering
-  \small
-  \setlength{\tabcolsep}{3.5pt}
-  \input{figures/draft-dec05/tab_hairpin_dsm.tex}
-  % src: tools/paper_figs/tab_real.py on outputs/hpc_E98_{kern,nets} (E98, frozen 29 Nov 2026)
-\end{table}
 
 \subsection{Sequences of frames}
 \label{sec:video}
@@ -565,7 +555,7 @@ Spikefinder challenge \cite{berens2018community}, recorded with different indica
 frames, tested on neurons that no model has seen; as for the hairpin, BP runs on a hidden chain seen through white noise
 (\cref{app:calcium}). The neural kernel learns the rise and the decay (\cref{fig:applications}c, bottom). With few
 windows a kernel is the most accurate denoiser on most datasets, but fluorescence is first order only approximately,
-and the networks overtake the kernels as data grow (\cref{tab:calcium}). Synthetic calcium chains with an exact score
+and the networks overtake the kernels as data grow (\cref{tab:all}; every $n$ in \cref{tab:calcium}). Synthetic calcium chains with an exact score
 show why: the first-order kernel stays the most accurate when the decay is slower or the indicator saturates, but a rise
 over several frames or bursts of spikes make the chain second order, and there it stops improving while a BiGRU keeps
 learning. On the recordings a second lag alone does not close the gap, so what the networks exploit is richer than a
@@ -1095,7 +1085,18 @@ the most accurate model everywhere, and the neural kernel is below the window CN
 temperature.
 % src: E95 (frozen 24 Nov 2026; tools/core/read_e95.py: P1-P4 confirmed): worst kernel/best network 0.50, 0.45, 0.25, 0.31;
 % shift mixture / lmmse 1.007, 1.001, 1.007, 1.020; neural kernel < window 8, 7, 8, 8 of 8 seeds
-% (tab:field itself is in Sec. 5.1 since 5 Dec 2026)
+
+\begin{table}[!htbp]
+  \caption{Allen--Cahn field: excess DSM loss ($\times10^{-3}$) from 2{,}048 training sequences, medians over 8 seeds, the
+  same seeds, training sequences and test sequences for every model. Kernels: learned by EM from noisy sequences, used
+  inside BP. Networks: DSM on the clean sequences. Last row: the Bayes loss itself.}
+  \label{tab:field}
+  \centering
+  \small
+  \setlength{\tabcolsep}{3.5pt}
+  \input{figures/draft/tab_field_dsm.tex}
+  % src: tools/paper_figs/tab_e95.py on outputs/hpc_E95_*/rows.csv (E95, frozen 24 Nov 2026)
+\end{table}
 
 \section{The DNA hairpin}
 \label{app:hairpin}
@@ -1134,7 +1135,19 @@ and $256$, where their medians differ by about half a percent. Both kernels are 
 denoiser from 16 windows on, although it is estimated from all 934: with two states, the data are far from Gaussian.
 % src: research repo E98 (frozen 29 Nov 2026; tools/core/read_e98.py: G1-G3 ok, P1-P3 confirmed, P4 falsified);
 % tools/paper_figs/tab_real.py (research repo 6658439: seed counts, gaps); sigma 0.413 (sigma^2 0.170); grid check 4.86e-7
-% (tab:hairpin itself is in Sec. 5.2 since 5 Dec 2026)
+
+\begin{table}[!htbp]
+  \caption{DNA hairpin: test DSM loss from $n$ training windows, medians over 8 seeds, with the same seeds, training
+  windows and test windows for every model. Kernels: learned by EM from the measured windows, used inside BP.
+  Networks: DSM on the measured windows. Last row: the best linear denoiser, from all 934 windows of the training
+  pool. The Bayes loss of real data is unknown.}
+  \label{tab:hairpin}
+  \centering
+  \small
+  \setlength{\tabcolsep}{3.5pt}
+  \input{figures/draft-dec05/tab_hairpin_dsm.tex}
+  % src: tools/paper_figs/tab_real.py on outputs/hpc_E98_{kern,nets} (E98, frozen 29 Nov 2026)
+\end{table}
 
 \section{Calcium imaging}
 \label{app:calcium}
