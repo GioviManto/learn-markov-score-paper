@@ -1,33 +1,19 @@
-\begin{tabular}{@{}lccccc@{\hskip 12pt}cc@{}}
+\begin{tabular}{@{}lcccc@{\hskip 10pt}cccc@{\hskip 10pt}cc@{}}
 \toprule
- & \multicolumn{5}{c}{clips of 32 frames} & \multicolumn{2}{c}{clips of 96 frames}\\
-\cmidrule(lr){2-6}\cmidrule(l{8pt}r){7-8}
-$n$ & 16 & 64 & 256 & 1{,}024 & 4{,}096 & 16 & 1{,}024\\
+ & \multicolumn{4}{c}{$n=16$} & \multicolumn{4}{c}{$n=1{,}024$} & & \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}
+ & kernel & U-Net & tr.\,rel. & tr.\,abs. & kernel & U-Net & tr.\,rel. & tr.\,abs. & linear & Bayes\\
 \midrule
-\multicolumn{8}{@{}l}{\emph{synthetic 2-D chain (reference: exact score)}}\\
-\quad kernel & 1.022 & 1.007 & 1.002 & 1.000 & 1.000 & 1.024 & 1.000\\
-\quad U-Net & 2.170 & 1.777 & 1.238 & 1.052 & 1.011 & 2.161 & 1.034\\
-\quad transformer, rel. & 1.217 & 1.087 & 1.041 & 1.018 & 1.013 & 1.992 & 1.542\\
-\quad transformer, abs. & 2.173 & 1.232 & 1.073 & 1.029 & 1.015 & 6.449 & 3.559\\
+\multicolumn{11}{@{}l}{\emph{clips of 32 frames}}\\
+\quad synthetic 2-D chain & \textbf{0.2052} & 0.4353 & 0.2442 & 0.4361 & \textbf{0.2007} & 0.2112 & 0.2043 & 0.2065 & 0.2037 & 0.2006\\
+\quad alanine dipeptide & \textbf{0.3043} & 0.5406 & 0.3305 & 0.4775 & \textbf{0.2563} & 0.2719 & 0.2584 & 0.2606 & 0.3402 & \\
+\quad DNA hairpin & \textbf{0.2505} & 0.4688 & 0.2755 & 0.4121 & \textbf{0.2471} & 0.2545 & 0.2502 & 0.2515 & 0.2840 & \\
+\quad colloid & \textbf{0.2249} & 0.4694 & 0.2470 & 0.3627 & \textbf{0.2155} & 0.2207 & 0.2176 & 0.2198 & 0.2331 & \\
 \midrule
-\multicolumn{8}{@{}l}{\emph{alanine dipeptide, 2-D (reference: best linear)}}\\
-\quad kernel & 0.894 & 0.764 & 0.755 & 0.754 & 0.754 & 0.914 & 0.751\\
-\quad U-Net & 1.589 & 1.369 & 0.933 & 0.799 & 0.767 & 1.534 & 0.796\\
-\quad transformer, rel. & 0.971 & 0.808 & 0.771 & 0.759 & 0.757 & 1.093 & 0.856\\
-\quad transformer, abs. & 1.404 & 0.868 & 0.789 & 0.766 & 0.757 & 2.957 & 1.077\\
-\midrule
-\multicolumn{8}{@{}l}{\emph{DNA hairpin (reference: best linear)}}\\
-\quad kernel & 0.897 & 0.890 & 0.889 & 0.887 & -- & 0.901 & 0.890\\
-\quad kernel + noise & 0.882 & 0.873 & 0.872 & 0.870 & -- & 0.888 & 0.875\\
-\quad U-Net & 1.651 & 1.347 & 1.000 & 0.896 & -- & 1.677 & 0.906\\
-\quad transformer, rel. & 0.970 & 0.910 & 0.889 & 0.881 & -- & 1.270 & 1.101\\
-\quad transformer, abs. & 1.451 & 1.023 & 0.904 & 0.886 & -- & 2.759 & 1.594\\
-\midrule
-\multicolumn{8}{@{}l}{\emph{colloid phase (reference: best linear)}}\\
-\quad kernel & 0.965 & 0.960 & 0.926 & 0.925 & 0.925 & 1.003 & 0.995\\
-\quad kernel + noise & 0.972 & 0.961 & 0.926 & 0.925 & 0.925 & 1.005 & 0.995\\
-\quad U-Net & 2.014 & 1.581 & 1.107 & 0.947 & 0.932 & 2.125 & 1.004\\
-\quad transformer, rel. & 1.060 & 0.980 & 0.944 & 0.934 & 0.931 & 1.859 & 2.081\\
-\quad transformer, abs. & 1.556 & 1.103 & 0.967 & 0.943 & 0.934 & 4.674 & 3.554\\
+\multicolumn{11}{@{}l}{\emph{clips of 96 frames}}\\
+\quad synthetic 2-D chain & \textbf{0.1977} & 0.4172 & 0.3845 & 1.2450 & \textbf{0.1931} & 0.1997 & 0.2978 & 0.6870 & 0.1962 & 0.1931\\
+\quad alanine dipeptide & \textbf{0.3110} & 0.5222 & 0.3720 & 1.0065 & \textbf{0.2557} & 0.2709 & 0.2914 & 0.3666 & 0.3403 & \\
+\quad DNA hairpin & \textbf{0.2495} & 0.4712 & 0.3567 & 0.7752 & \textbf{0.2458} & 0.2546 & 0.3093 & 0.4478 & 0.2809 & \\
+\quad colloid & \textbf{0.2129} & 0.4509 & 0.3945 & 0.9916 & \textbf{0.2110} & 0.2129 & 0.4416 & 0.7540 & 0.2122 & \\
 \bottomrule
 \end{tabular}
