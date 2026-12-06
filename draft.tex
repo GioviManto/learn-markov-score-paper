@@ -38,18 +38,7 @@
 \printAffiliationsAndNotice{}
 
 \begin{abstract}
-Diffusion models now excel across data modalities, including some long reserved for autoregressive methods, yet it is
-unclear what in the data hurts or helps them. We study a structure that seems ill-suited to denoising diffusion: a
-first-order Markov chain, whose locality the noise appears to destroy. Because a noisy Markov sequence forms a
-tree-shaped factor graph, belief propagation gives the Bayes-optimal score exactly, for any transition kernel. Solving
-the message passing on a grid, validated on the Gaussian case, we obtain a generic trainable denoiser that learns only
-the transition kernel, by expectation--maximisation from noisy sequences, possibly as a small neural network. On a
-Laplace chain and the stochastic Allen--Cahn field it needs one to two orders of magnitude fewer training sequences
-than standard deep denoisers, and on a real single-molecule recording of a DNA hairpin it is the most accurate
-denoiser we tried: structure that the noise seemingly destroys can still be exploited by designing the denoiser
-around it. When the data are not first-order Markov, or only approximately so, the kernel is misspecified and deep
-denoisers catch up; extending the factor graph to higher-order and latent structure, as in video or physical
-simulation, is the natural next step.
+Diffusion models now perform well across a wide range of data modalities, including some traditionally associated with autoregressive methods, yet it remains unclear which properties of the data help or hinder them. We study this question in a seemingly unfavourable setting for diffusion: first-order Markov chains, whose local dependencies are obscured by independent noise. Although noising generally makes the score non-local, the posterior over the clean sequence given its noisy observation retains a tree-shaped factor graph. Belief propagation therefore computes the Bayes-optimal score exactly for any transition kernel. To make this inference practical for continuous-valued sequences, we discretise the messages on a grid and validate the resulting method on Gaussian chains. We then obtain a trainable denoiser that learns the transition kernel from noisy sequences through expectation–maximisation, possibly using a neural network parameterisation. On Laplace chains and the stochastic Allen–Cahn field, our method requires one to two orders of magnitude fewer training sequences than standard deep denoisers to reach comparable denoising error. On an experimental single-molecule recording of a DNA hairpin, it achieves the lowest denoising error among the methods tested. These results show that data structure can remain exploitable even when obscured by diffusion noise, and motivate extending this approach to richer probabilistic structures.
 \end{abstract}
 
 \jgb{Overall comments
@@ -146,7 +135,7 @@ x_k=e^{-t}a_k+\sqrt{\Delta_t}\,\xi_k,
 \xi_k\sim\mathcal{N}(0,1),
 \label{eq:ou_corruption}
 \end{equation}
-with $\Delta_t=1-e^{-2t}$. We stop at the final time $T=3$, where the clean sequence carries $e^{-2T}\approx0.25\%$ of the variance of $\mathbf x_T$, so that $\mathbf x_T$ is close to standard Gaussian, and we quote noise levels as fractions $t/T$. The noise acts on each entry separately, so the conditional density of the noisy sequence
+with $\Delta_t=1-e^{-2t}$. We stop at the final time $T=3$, where $\mathbf x_T$ is close to standard Gaussian, and we quote noise levels as fractions $t/T$. The noise acts on each entry separately, so the conditional density of the noisy sequence
 factorises over entries:
 \begin{equation}
 p_t(\mathbf{x}\mid\mathbf{a})
@@ -280,8 +269,7 @@ is exact for the Gaussian chain, because Gaussian kernels and noise terms stay G
 of BP, but not for the Laplace chain: Gaussian messages throw away what is non-Gaussian and give back the score of the
 Gaussian chain with the same covariance, which is linear in $\mathbf x$ and cannot see the peak of the Laplace law. This
 matters most at small noise, where the Laplace score is close to a step that flips sign at zero.
-\Cref{fig:grid-vs-gaussian} shows the cost: at $t/T=1/60$ the excess DSM loss of Gaussian messages is $2\times10^{-2}$, nine
-orders of magnitude above grid BP, and the gap closes at large $t$, where both scores become that of isotropic noise.
+\Cref{fig:grid-vs-gaussian} shows the cost: at $t/T=1/60$ the excess DSM loss of Gaussian messages is around nine orders of magnitude above grid BP, and the gap closes at large $t$, where both scores become that of isotropic noise.
 % src: closure_dsm_2000.csv: t=0.05 lin_med 1.96e-2, grid_med 4.3e-11
 This is also different from approximate message passing (AMP) and Thouless--Anderson--Palmer (TAP) methods
 \cite{thouless1977solution,mezard1986sk,mezard1987spin,kabashima2003cdma,donoho2009message,krzakala2012statistical,bolthausen2014iterative}.
