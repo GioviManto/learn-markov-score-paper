@@ -56,32 +56,26 @@ Diffusion models now perform well across a wide range of data modalities, includ
 \begin{figure*}[!t]
   \centering
   \includegraphics{draft-dec06/fig_summary}
-  \caption{Summary. (a) Top: a first-order Markov chain $a_1,\dots,a_d$ (white) with transition kernel
-  $K(a_{k+1}\mid a_k)$, and its noisy version (grey), each site noised independently,
-  $\ell_t(x_k\mid a_k)=\mathcal N(x_k;e^{-t}a_k,\Delta_t)$ with $\Delta_t=1-e^{-2t}$. The graph is a chain, hence a tree.
-  Bottom: one sequence $\mathbf a$ of $d=32$ sites from the stochastic Allen--Cahn field (\cref{sec:allen-cahn}), chosen
-  to illustrate: a line of values, each pulled towards one of the two wells $\phi=\pm1$ of the potential
-  $V(\phi)=\tfrac14(\phi^2-1)^2$, coupled to its two neighbours and shaken by heat at temperature $\Theta$, so that the
-  values form a first-order Markov chain (standardised to unit variance). It is shown at the start of the noising,
-  $t/T=0$, and at its end, $t/T=1$, where $\mathbf x_t=e^{-t}\mathbf a+\sqrt{\Delta_t}\,\boldsymbol\xi$ with
-  $\boldsymbol\xi$ standard Gaussian, and $T=3$ (\cref{sec:diffusion}). (b) The same noisy sequence $\mathbf x$ (here at
-  $t/T=0.3$) enters two denoisers. Top: a standard denoiser, a network that maps $\mathbf x$ to an estimate
-  $\widehat{\mathbf S}_t$ of the score, trained on the denoising score matching loss $L_{\rm DSM}$. Bottom: our denoiser,
-  belief propagation (BP) on the graph of (a): forward messages $f$ and backward messages $b$ run along the chain, built
-  from the kernel $K$, and give the score exactly for any kernel. Only the kernel is learned, by
-  expectation--maximisation (EM) from noisy sequences: the posterior of neighbouring pairs that BP returns updates $K$.
-  Heat map: the neural kernel learned from $n=2{,}048$ noisy Allen--Cahn sequences, as the density of $a_{k+1}$ (vertical) given $a_k$
-  (horizontal), each column scaled to its maximum: the next value jumps between the two wells. (c) The Allen--Cahn
-  field at $\Theta=0.3$, cold enough that a sequence sits in one well for several sites before it jumps
-  (\cref{app:field} adds three higher temperatures): DSM loss on test sequences, averaged over twelve noise levels
-  $t/T\in[1/60,1]$, against the number $n$ of training sequences, medians over the same 8 seeds for every model. Solid
-  line: the Bayes loss, the loss of the exact score (BP with the true kernel), which no denoiser can go below. Dashed:
-  the linear denoiser. The networks are trained by denoising score matching on clean sequences; the global MLP is
-  above the axis for $n\le512$. (d) Laplace chain, $n=2{,}048$: DSM loss above the Bayes loss against parameter updates
-  (Adam steps; ten per EM iteration for the neural kernel), medians over 16 seeds, symbols as in (c). An EM iteration
-  runs BP over every training sequence and costs more than a network step (\cref{app:compute}).}
+  \caption{Overview. (a) The problem. Top: the data are a first-order Markov chain $a_1,\dots,a_d$ (white): each value
+  depends only on the previous one, through a transition kernel $K(a_{k+1}\mid a_k)$. Diffusion noises every site
+  independently, $x_k=e^{-t}a_k+\sqrt{\Delta_t}\,\xi_k$ with $\Delta_t=1-e^{-2t}$ and $\xi_k$ standard Gaussian (grey;
+  factors $\ell_t$), up to a final time $T$ where $\mathbf x$ is close to Gaussian. Bottom: one sequence of $d=32$ sites
+  from the Allen--Cahn field (\cref{sec:allen-cahn}), clean and fully noised. The noise seems to destroy the Markov
+  structure: the score of the noisy sequence depends on every site, not only on the neighbours (\cref{sec:gaussian}).
+  (b) Our approach. Top: a standard denoiser, a network that maps $\mathbf x$ to an estimate $\widehat{\mathbf S}_t$ of
+  the score, trained on the denoising score matching (DSM) loss. Bottom: the graph of (a) is still a tree, so belief
+  propagation (BP), with forward ($f$) and backward ($b$) messages, gives the exact score from the kernel $K$ alone, at
+  every noise level (\cref{sec:exact}). Only $K$ is learned, from noisy sequences, by expectation--maximisation (EM)
+  through BP (\cref{sec:learning}); it can be a small neural network (heat map: the one learned from $2{,}048$ noisy
+  Allen--Cahn sequences, density of $a_{k+1}$, vertical, given $a_k$, horizontal). (c, d) The results. (c) Allen--Cahn
+  field: test DSM loss against the number $n$ of training sequences. The neural kernel comes close to the Bayes loss
+  (solid), which no denoiser can go below, with far fewer sequences than the networks. Dashed: the linear denoiser; the
+  global MLP is above the axis for $n\le512$. (d) Laplace chain, $n=2{,}048$: DSM loss above the Bayes loss against
+  parameter updates (ten Adam steps per EM iteration for the neural kernel). The kernel also needs far fewer updates,
+  although each costs more (\cref{app:compute}). Medians over 8 seeds in (c), 16 in (d). Real recordings and data that
+  are not first-order Markov: \cref{sec:applications,sec:nonmarkov}.}
   \label{fig:summary}
-  % src: tools/paper_figs/figs_v5.py::fig_summary_v8 (research repo 0ae0dcc): (a) chain 2465 of _summary_example;
+  % src: tools/paper_figs/figs_v5.py::fig_summary_v9 (research repo, 6 Dec 2026; v8 + axes on (a)): (a) chain 2465 of _summary_example;
   % (b) E55 kernel, seed 0, n = 2048; (c) E93 field d = 32; (d) E94 (Laplace, n = 2048, 16 seeds)
 \end{figure*}
 
