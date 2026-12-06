@@ -407,7 +407,7 @@ cost grows with the number of grid points.
 
 BP with a first-order kernel assumes first-order Markov data. When the data are not, the kernel is misspecified: the
 advantage over the networks shrinks with the distance between the data and the closest first-order chain, and the
-networks win once this distance is relevant (\cref{app:nonmarkov}). Fractional Gaussian noise, Markov only at Hurst
+networks win once this distance is relevant (\cref{fig:nonmarkov-delta}, \cref{app:nonmarkov}). Fractional Gaussian noise, Markov only at Hurst
 index $H=1/2$, shows the mechanism: a neural kernel of any width learns the best first-order chain and stops there,
 while a window CNN keeps improving as its window widens, behaving like a chain of higher order. For a second-order chain
 there is a simple fix: pairs of neighbouring sites form a first-order chain again, so BP on pairs is exact, and EM on
@@ -415,6 +415,17 @@ pairs brings the advantage back; on fractional Gaussian noise a pair kernel beat
 scarce. The fix extends to higher orders, at the cost of another dimension on the grid for each order.
 % src: thesis exp_21_clean + E62 (pair state); E83, E105 (nk1/nk2 on floor_1/floor_2 within 1.00-1.04), E107 part A
 % (window radius ladder; nk2 0.0459 vs best window 0.0615 at H=0.6, n=512; r=16 below floor_2 at H=0.9, n=8192)
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics{draft-updated/fig_nonmarkov_delta}
+  \caption{(a) Excess DSM loss of a network divided by that of first-order EM--BP, against the distance $\delta$ to the
+  closest first-order chain: second-order chains (filled) and fGn (open), $n=2048$, medians over 8 seeds. Above the
+  dashed line the kernel is more accurate. (b) fGn against $H$: excess DSM loss of the models, and of the best
+  first-order (solid) and second-order (dashed) chains, in closed form.}
+  \label{fig:nonmarkov-delta}
+  % src: tools/paper_figs/figs_v5.py::fig_nonmarkov_delta_dsm (E89 on E62, E83; delta from the calibrations)
+\end{figure*}
 
 \section{Applications}
 \label{sec:applications}
@@ -426,15 +437,16 @@ scarce. The fix extends to higher orders, at the cost of another dimension on th
   in time (simulated for illustration; the sequences of \cref{sec:allen-cahn} are snapshots of it): domains in one well
   (blue) or the other (red), separated by walls that wander. (b) The extension of the DNA hairpin at 13.24\,pN, every
   0.4\,ms: it hops between the folded and the unfolded state. (c) The fluorescence of one neuron (Spikefinder dataset 7)
-  at 25\,Hz, with the recorded spikes as ticks. (d) The two backbone dihedral angles of alanine dipeptide, every 10\,ps:
-  three metastable basins. Grey bands: one window of $d=32$ sites. Bottom: what the neural kernel learns from these data,
-  on a logarithmic colour scale, averaged over seeds. (a, b) The law of two consecutive values,
+  at 25\,Hz, with the recorded spikes as ticks. (d) One backbone dihedral angle of alanine dipeptide, $\psi$, every 10\,ps:
+  it hops between metastable states. Grey bands: one window of $d=32$ sites. Bottom, (a)--(c): what the neural kernel
+  learns from these data, on a logarithmic colour scale, averaged over seeds. (a, b) The law of two consecutive values,
   $\pi(a_k)K(a_{k+1}\mid a_k)$ with $\pi$ the stationary law of $K$: one peak per well and, on the hairpin, the hops
   between the two states; contours: the same law for the true kernel of the field. (c) The kernel
   $K(a_{k+1}\mid a_k)$, each column scaled to its maximum: a fast rise above the diagonal and a slow decay along it.
-  (d) The angle $\psi$ against time.}
+  Bottom (d): the two backbone angles $(\phi,\psi)$ in the data, the state on which the kernel of \cref{sec:video} is
+  learned: three metastable basins.}
   \label{fig:applications}
-  % src: tools/paper_figs/figs_app.py::fig_applications (research repo 76cd0ae): (a) Euler-Maruyama, 200 sites, h = 1,
+  % src: tools/paper_figs/figs_app.py::fig_applications (research repo 9d83a54): (a) Euler-Maruyama, 200 sites, h = 1,
   % dt = 0.01, seed 3; kernel E55 energy_em n = 2048 seeds 0-7, true kernel from e58.context; (b) E98 file, training
   % block; kernel E98 energy n = 256 seeds 0-7; (c) E96 dataset 7 neuron 0, first 30 s; kernel E96 energy n = 512,
   % dataset 7, splits 0-3; (d) mdshare alanine with E106's angle cuts, trajectory 0, frames 50,000-52,000 at 10 ps
@@ -506,9 +518,14 @@ sequences, needs four times more data than the neural kernel to reach the same e
 We then turn to a measured sequence. A single DNA hairpin is held at constant force in an optical trap, and its
 extension is recorded as it folds and unfolds \cite{woodside2006nanomechanical,greenleaf2005passive}. At 13.24\,pN the
 two states, about 17\,nm apart, are equally visited, and the molecule hops between them (\cref{fig:applications}b).
-Sampled every 0.4\,ms, the recording is a first-order chain seen through white instrument noise: its autocorrelation
-decays geometrically from the first lag on, and the instrument noise carries about a sixth of its variance. BP therefore runs on the
-hidden chain, with the instrument noise added to $\ell_t$, and nothing else in the method changes. We cut windows of
+Sampled every 0.4\,ms, the recording is a first-order chain $a_k$ seen through white instrument noise,
+\begin{equation}
+  y_k=a_k+\sigma z_k,
+  \label{eq:measured}
+\end{equation}
+with $z_k$ standard Gaussian; here the instrument noise carries about a sixth of the variance. The noise level follows
+from the autocovariances of the recording, and a measured window is then a noisy sequence at a known noise level, so EM
+and BP apply unchanged, with the instrument noise added to the likelihood $\ell_t$ (\cref{app:hairpin}). We cut windows of
 $d=32$ sites from contiguous blocks of the recording, train on the first 60\%, select on the next 10\% and test on the
 last 30\%, and report the DSM loss itself, since the Bayes loss of real data is unknown. The two kernels learned by EM,
 with a few hundred parameters at most, are the two most accurate denoisers at every training-set size: from only a
@@ -534,8 +551,13 @@ molecular dynamics \cite{nuske2017markov,wehmeyer2018time}; the DNA hairpin of \
 colloidal particles in a periodic optical potential, tracked by video microscopy \cite{rusch2025intermediate}. The two
 angles of alanine dipeptide visit three metastable basins and hop between them (\cref{fig:applications}d), and the
 colloidal particles diffuse in a periodic pattern of light, crossing its barriers from time to time. The
-kernel is a small neural network with a few thousand parameters, learned by maximum likelihood from the training clips
-(on the hairpin, on the hidden chain, as in \cref{sec:hairpin}). It is the most accurate denoiser on all four sequences
+state $\mathbf z_k$ of a frame is one or two numbers, and the kernel is the neural kernel of \cref{eq:neural-kernel} on
+it, with a few thousand parameters. The clips are clean, so it is fitted by maximum likelihood of the transitions,
+\begin{equation}
+  \hat\theta=\arg\max_\theta\sum_{\text{clips}}\sum_{k}\log K_\theta(\mathbf z_{k+1}\mid\mathbf z_k),
+  \label{eq:clean-ml}
+\end{equation}
+and BP on a grid of states gives the score (on the hairpin, on the hidden chain of \cref{eq:measured}). It is the most accurate denoiser on all four sequences
 at every training-set size we tried, from 16 to thousands of clips, by a clear margin when clips are few; on the
 synthetic chain it is within a fraction of a percent of the exact score, while a U-Net with over a hundred times more
 parameters is still about a percent away after thousands of clips. Trained on clips of 32 frames and tested on clips of
@@ -552,8 +574,14 @@ the absolute positions of video diffusion transformers (\cref{app:video}).
 Calcium imaging records the activity of neurons through the fluorescence of a calcium indicator: each spike makes the
 fluorescence rise quickly and decay over about a second (\cref{fig:applications}c). We use the ten datasets of the
 Spikefinder challenge \cite{berens2018community}, recorded with different indicators, at 25\,Hz, in windows of $d=32$
-frames, tested on neurons that no model has seen; as for the hairpin, BP runs on a hidden chain seen through white noise
-(\cref{app:calcium}). The neural kernel learns the rise and the decay (\cref{fig:applications}c, bottom). With few
+frames, tested on neurons that no model has seen. Between spikes the calcium decays by a constant factor per frame,
+and each spike adds a jump \cite{vogelstein2009spike,friedrich2017fast},
+\begin{equation}
+  c_{k+1}=\gamma c_k+s_k,
+  \label{eq:calcium}
+\end{equation}
+and the fluorescence is $c_k$ seen through white noise, as in \cref{eq:measured} (\cref{app:calcium}). If spikes were
+independent from frame to frame, the calcium would be a first-order chain. The neural kernel learns the rise and the decay (\cref{fig:applications}c, bottom). With few
 windows a kernel is the most accurate denoiser on most datasets, but fluorescence is first order only approximately,
 and the networks overtake the kernels as data grow (\cref{tab:all}; every $n$ in \cref{tab:calcium}). Synthetic calcium chains with an exact score
 show why: the first-order kernel stays the most accurate when the decay is slower or the indicator saturates, but a rise
@@ -570,7 +598,7 @@ second lag; a hidden chain that carries the spikes themselves is the natural nex
 For Markov sequences, the structure a denoiser can use is not in the score, which diffusion makes non-local, but in the
 posterior, which stays a tree. BP turns a kernel, a function of two numbers, into the exact score at every noise level,
 and EM learns the kernel from noisy data with BP as its E-step, without the need to differentiate through it. A small neural
-kernel removes the need to choose a parametric family to estimate the Kernel, and remains accurate and more efficient than score denoisers.
+kernel removes the need to choose a parametric family to estimate the kernel, and remains accurate and more efficient than score denoisers.
 
 \paragraph{What this suggests for diffusion models.} If the data is first-order Markov, do not learn the score; learn the kernel and use BP to get the score.
 
@@ -1024,17 +1052,6 @@ the relative score error, with the same steady decline as on second-order chains
 % src: E83 (frozen 19 Nov 2026) via E89: first/floor1 1.014-1.068; window < first 8/8 at H=0.3,0.7,0.8,0.9, 5/8 at 0.6;
 % pair < first 8/8 at H != 0.5; pair < window 8/8 at H = 0.6, 0.9 (4/8 at 0.7, 0.8; 0/8 at 0.3). Calibration delta from
 % E62.json / E83.json. Thesis exp_21_clean for the global-latent and long-range families (relative error only).
-
-\begin{figure*}[!htbp]
-  \centering
-  \includegraphics{draft-updated/fig_nonmarkov_delta}
-  \caption{(a) Excess DSM loss of a network divided by that of first-order EM--BP, against the distance $\delta$ to the
-  closest first-order chain: second-order chains (filled) and fGn (open), $n=2048$, medians over 8 seeds. Above the
-  dashed line the kernel is more accurate. (b) fGn against $H$: excess DSM loss of the models, and of the best
-  first-order (solid) and second-order (dashed) chains, in closed form.}
-  \label{fig:nonmarkov-delta}
-  % src: tools/paper_figs/figs_v5.py::fig_nonmarkov_delta_dsm (E89 on E62, E83; delta from the calibrations)
-\end{figure*}
 
 \begin{figure*}[!htbp]
   \centering
