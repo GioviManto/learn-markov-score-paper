@@ -463,11 +463,13 @@ as in a hidden Markov model (\cref{sec:discussion}).
 \end{figure*}
 
 \begin{table*}[t]
-  \caption{Test DSM loss of every model, from few and from many training sequences ($n$) of $d=32$ sites, with the same
-  seeds, training sequences and test sequences for every model of a column. The neural kernel is learned by EM from
-  noisy sequences and used inside BP; the networks are trained with the DSM loss. Laplace chain, Allen--Cahn field
-  ($\Theta=0.3$) and DNA hairpin: medians over 8 seeds. Calcium imaging: mean over the ten Spikefinder datasets of the
-  mean over 4 neuron splits. Last row: the Bayes loss, unknown for real data. Lowest model in each column in bold.}
+  \caption{Test DSM loss of every model, from few and from many training sequences ($n$) of $d=32$ sites, with the
+  same seeds, training sequences and test sequences for every model of a column. The synthetic data are shown at
+  $n=32$ and $2{,}048$, the recordings at the smallest and largest $n$ we ran, since they are too short for
+  $n=2{,}048$. The neural kernel is learned by EM from noisy sequences and used inside BP; the networks are trained
+  with the DSM loss. Laplace chain, Allen--Cahn field ($\Theta=0.3$) and DNA hairpin: medians over 8 seeds. Calcium
+  imaging: mean over the ten Spikefinder datasets of the mean over 4 neuron splits. Last row: the Bayes loss, unknown
+  for real data. Lowest model in each column in bold.}
   \label{tab:all}
   \centering
   \small
@@ -475,6 +477,11 @@ as in a hidden Markov model (\cref{sec:discussion}).
   % src: tools/paper_figs/tab_all.py (research repo aae4ef9) on E93 (d = 32), E98 and E96, all frozen. Neural kernel /
   % best network in DSM loss: Laplace 0.971 (window), 0.993 (transformer); field 0.998 (window), 0.996 (transformer);
   % hairpin 0.943 (window), 0.985 (transformer); calcium 0.973 (transformer), 1.113 (transformer lowest at n = 512).
+  % n per column: E93 ran n = 32 ... 32,768; E98 (hairpin) n = 16 ... 256, training block 7,500 points, i.e. 234
+  % disjoint windows of 32 (934 overlapping, stride 8); E96 (calcium) n = 16 ... 512, training pools 594 ... 4,163
+  % windows per dataset and split, four of the ten datasets below 2,048 (4: 648, 5: 594, 6: 623-729, 8: 2,012).
+  % At n = 32 the hairpin kernel is still lowest (0.2505 vs transformer 0.2622); on calcium the transformer is lowest
+  % (0.1619 vs kernel 0.1650).
 \end{table*}
 
 We now take the method beyond synthetic chains, to a simulated physical field, a molecular simulation and three
