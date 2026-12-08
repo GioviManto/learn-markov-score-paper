@@ -503,31 +503,18 @@ with space-time white noise $\eta$ at temperature $\Theta$. On a lattice of spac
 which is exactly a nearest-neighbour chain, so everything above applies directly. What makes it harder than the Laplace
 chain is that the \emph{shape} of the next value's law depends on the current value: between the two wells it is broad,
 inside a well it is narrow and one-sided (\cref{app:field}). We use $\Theta=0.3$, where the field sits in one well or
-the other with sharp jumps between them, and chains of $d=32$ sites with $h=1$, so that neighbouring sites have
-correlation $0.85$, as on the Laplace chain. Over time the field forms domains in one well or the other, separated by
+the other with sharp jumps between them, and chains of $d=32$ sites with $h=1$. Over time the field forms domains in one well or the other, separated by
 walls that wander, meet and annihilate (\cref{fig:applications}a); a sequence is a snapshot of $d$ neighbouring sites.
 % src: outputs/E32/cells.json (rho1 = 0.848 at T0.3_h1)
 
 \Cref{fig:results}b and \cref{tab:all} compare the same models, and here the neural kernel shows what a flexible kernel
-can do. It learns the state-dependent law (\cref{fig:summary}b), it is more accurate than every network from $n=128$
-on, and the gap widens with $n$. From noisy sequences alone it recovers the two wells: the law of two consecutive values
+can do. It learns the state-dependent law (\cref{fig:summary}b), it is more accurate than every network and the gap widens with $n$. From noisy sequences alone it recovers the two wells: the law of two consecutive values
 that it implies matches that of the true kernel (\cref{fig:applications}a, bottom). The mixture of
 \cref{sec:kernel-families}, in contrast, assumes the shift structure: the law of $a_{k+1}-\alpha a_k$ is the same
 whatever $a_k$, which is not true here. Averaged over the current value, $a_{k+1}-\alpha a_k$ is almost Gaussian, so the
 shift kernel that fits the data is nearly a Gaussian chain, and BP with a Gaussian chain is a linear denoiser. The
-mixture therefore stays at the loss of the linear denoiser, from noisy and from clean data alike.
-% src: 4,096 field chains (E93 make_data, seed 0): lag-1 correlation 0.83; a'-rho a: excess kurtosis 0.21 overall;
-% given a in a well std 0.51, kurtosis +0.7; between the wells (|a|<0.5) std 0.70, kurtosis -0.75. E33 em_mixture
-% fitted excess kurtosis -0.19..0.09 (seed 2 at n=32: 0.67). A Gaussian chain with rho = 0.83 has excess 2.656e-2 against
-% the best linear 2.644e-2 on that test set; E93 medians at 2048: mixture 2.67e-2, best linear 2.65e-2 (mixture / best
-% linear 1.06, 1.03, 1.01, 1.008, 1.004, 1.008 for n = 32 ... 32768). E93 kernel_em vs window 14.2, mlp 116, transformer
-% 6.7 at 2048 (8/8 each); transformer 23.0 at 32768; kernel_em below every network 8/8 from n = 128; at n = 32 the
-% window CNN is level with the neural kernel (median ratio 1.1, 5/8 seeds).
+mixture therefore stays at the loss of the linear denoiser.
 
-The neural kernel is again the most accurate model at three higher temperatures (\cref{app:field}), and even a
-diffusion U-Net with over ten million parameters, trained on clean sequences, needs about four times more data to
-match it.
-% src: E95 (tab:field); E55 finished cells (U-Net at N=8192 reaches the kernel's N=2048 error in every cell; 1.2e7 params)
 
 \subsection{A DNA hairpin in an optical trap}
 \label{sec:hairpin}
@@ -628,21 +615,19 @@ single-molecule recording and on sequences of frames.
 $m$ numbers, from the order of the chain (\cref{sec:nonmarkov}) or from the dimension of each site, needs $N_g^m$ points,
 so the method suits small states; here they have one or two numbers. The grid also limits how small $t$ can be. When
 the data are only approximately first order, as in calcium imaging (\cref{sec:calcium}), the first-order kernel is
-misspecified and the networks overtake it as data grow. Richer latent chains are the natural extension. On first-order
-data the gain is in data efficiency, which matters most where scientific data are scarce.
+misspecified and the networks overtake it as data grow. Richer latent chains are the natural extension. 
 % src: E96 (kernels lowest in 7/10 datasets at n = 16, 6/10 at n = 32; networks lowest from n = 64), E97 (pair kernel
 % does not close the gap: below the first-order kernel in 2/10 datasets at n = 512).
 
 \paragraph{Related work.} EM with forward--backward as the E-step is the classical way to fit hidden Markov and
 state-space models \cite{baum1970,rabiner1989tutorial,shumway1982em,cappe2005}, and grids for non-Gaussian filtering go
 back to \cite{kitagawa1987}; here the hidden chain is the clean data, the emission is the diffusion noise, and the
-fitted model is used for its score. Diffusion models can also be trained from corrupted data
-\cite{daras2023ambient,rozet2024learning,bai2024em}, but they learn a network score. Analytic and structured denoisers
+fitted model is used for its score. Analytic and structured denoisers
 \cite{kamb2024analytic,kadkhodaie2024generalization}, belief propagation on hierarchical data
 \cite{garnierbrun2024transformers,sclocchi2025phase,mei2024unets} and the statistical physics of diffusion
 \cite{biroli2023generative,biroli2024dynamical,achilli2025memorization,bonnaire2025memorize,garnierbrun2026biased,garnierbrun2026foam}
-ask what structure a denoiser exploits. Markov sequences are perhaps the simplest non-Gaussian case in which the exact
-denoiser, up to the grid and the estimate of the kernel, can be computed and learned from noisy data alone.
+ask what structure a denoiser exploits. Markov sequences are perhaps the simplest, possibly non-Gaussian, case in which the exact
+denoiser, up to the grid and the estimate of the kernel, can be computed and learned.
 
 \section*{Impact statement}
 This paper studies how much a denoiser for diffusion models can gain from knowing that its data are Markov, on
