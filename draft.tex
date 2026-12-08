@@ -327,51 +327,40 @@ Gaussians,
     K(a'\mid a)=\sum_{c=1}^{C}\pi_c\,\mathcal N\big(a'-\alpha a;\,\mu_c,\,s_c^2\big),
     \label{eq:mixture-kernel}
 \end{equation}
-with weights $\pi_c$, means $\mu_c$ and variances $s_c^2$. With $C=8$ it has 25 parameters, and its M-step is almost in
-closed form. The second writes the logarithm of the law of $\varepsilon_k$ as a short Fourier series; its M-step is
-concave. The third, the neural kernel of \cref{sec:neural-kernel}, drops the shift structure and assumes nothing beyond
-the Markov property. On the Laplace chain all three come close to the true law from noisy sequences alone, and closer
-as $n$ grows (\cref{fig:families-main}). When clean sequences are available, the same kernels can also be fitted
+with weights $\pi_c$, means $\mu_c$ and variances $s_c^2$. With a handful of components it has a few dozen parameters,
+and its M-step is almost in closed form. The second writes the logarithm of the law of $\varepsilon_k$ as a short
+Fourier series, whose M-step is concave. The third, the neural kernel, drops the shift structure altogether
+(\cref{sec:neural-kernel}). On the Laplace chain all three come close to the true law from noisy sequences alone, and
+closer as $n$ grows (\cref{fig:families-main}). When clean sequences are available, the same kernels can also be fitted
 directly by maximum likelihood (\cref{app:clean-vs-em}).
 
 \subsection{The neural kernel}
 \label{sec:neural-kernel}
 
-The neural kernel writes the transition density through an energy,
+The most general choice is to assume nothing about the kernel beyond the Markov property, and to let a small neural
+network learn it. The neural kernel writes the transition density through an energy,
 \begin{equation}
     K_\theta(a'\mid a)=\frac{\exp[-E_\theta(a,a')]}{\int\exp[-E_\theta(a,u)]\,du},
     \label{eq:neural-kernel}
 \end{equation}
-where the energy $E_\theta$ is a small neural network. Any positive kernel can be written in this form, so no shape is
-assumed: unlike the first two families, the neural kernel can follow a law whose shape changes with the current value,
-as in the double well of \cref{sec:allen-cahn}. It is the kernel we take to real data in \cref{sec:applications}.
-
-\paragraph{Network.} $E_\theta$ is a multilayer perceptron that takes the pair $(a,a')$, rescaled from the grid to
-$[-2,2]$, through two hidden layers of 16 units with SiLU activations to a single number: 337 parameters in all. The
-integral in \cref{eq:neural-kernel} is the sum over the BP grid, so whatever the weights, $K_\theta$ is a matrix of
-transition probabilities on the grid, and it is exactly the kernel that BP uses. 
-
-\paragraph{M-step.} With the neural kernel, $Q$ in \cref{eq:em-objective} is a log-likelihood of the transitions,
-weighted by the soft histogram $\Xi$, and its gradient has a simple form: the gradient of $-E_\theta$ averaged over
-$\Xi$, minus the same average with each next value drawn from the current kernel instead. Each M-step therefore lowers
-the energy of the transitions the data show and raises it where the kernel puts too much mass. It takes ten Adam steps
-\cite{kingma2015adam} on $Q$, averaged over the transitions so that the step does not depend on $n$, with a step size of
-at most $10^{-2}$. If $Q$ has not increased, the M-step is redone from the same start at half the step size, so $Q$
-never decreases; after a step that works at once, the step size grows by a quarter. Gradients flow through the kernel
-and its normalisation only, never through BP.
-
-\paragraph{Training.} On the synthetic chains EM runs for up to 800 iterations, and on the recordings of
-\cref{sec:applications} for up to $2{,}400$. As for the networks, we keep the checkpoint with the lowest DSM loss on
-validation sequences.
+where $E_\theta$ is a network that reads the current and the next value. Any positive kernel can be written in this
+form, so the neural kernel can follow a law whose shape changes with the current value, as in the double well of
+\cref{sec:allen-cahn}. The integral is taken over the BP grid, so whatever the weights, $K_\theta$ is a proper matrix of
+transition probabilities, and exactly the one that BP uses. EM needs nothing new. In the M-step, the gradient of $Q$ is
+the gradient of $-E_\theta$ averaged over the transitions in $\Xi$, minus the same average under the current kernel:
+each step lowers the energy of the transitions the data show and raises it where the kernel puts too much mass. A few
+gradient steps per M-step are enough, and gradients never pass through BP. On chains of single numbers, a network of a
+few hundred parameters is enough (\cref{app:neural-kernel}), and this is the kernel we take to real data in
+\cref{sec:applications}.
 
 \subsection{Comparison with neural denoisers}
 \label{sec:neural-denoisers}
 
 The usual approach learns the whole denoiser instead: a network takes the noisy sequence, predicts the added noise and
-is trained with the DSM loss (\cref{eq:dsm}). We compare with three such networks: a global MLP with two hidden layers
-of 128 units, a window CNN that sees only the four nearest sites on each side, and a transformer with two layers of
-width 32 and four heads.
-The architecture and step size were chosen on separate seeds. Three more networks are in \cref{app:networks}.
+is trained with the DSM loss (\cref{eq:dsm}). We compare with three networks that look at the sequence in different
+ways: a global MLP that sees all of it at once, a window CNN that sees only a few neighbours on each side, and a small
+transformer that attends to every site. The architecture and step size were chosen on separate seeds. Three more
+networks are in \cref{app:networks}.
 
 \begin{figure*}[t]
   \centering
@@ -383,18 +372,14 @@ The architecture and step size were chosen on separate seeds. Three more network
   \label{fig:results}
 \end{figure*}
 
-\paragraph{Results.}
-\label{sec:results}
-On the Laplace chain, both learned kernels are more accurate than every network at every number of training sequences. (\cref{fig:results}a, \cref{tab:all}). The three other networks tell the same story (\cref{app:networks}).
+On the Laplace chain, both learned kernels are more accurate than every network at every number of training sequences
+(\cref{fig:results}a, \cref{tab:all}). The three other networks tell the same story (\cref{app:networks}).
 
-\paragraph{Cost.}
-\label{sec:steps}
-An EM iteration is heavier than a network step: it runs BP on every training sequence, which takes seconds rather than
-milliseconds. But EM needs far fewer iterations. On the same CPU thread, the neural kernel reaches the lowest loss of
-each network before the network itself does
-(\cref{app:compute}). Using the kernel is cheap too: BP denoises a sequence in a few milliseconds, and its cost grows only
-linearly with the length of the sequence. All of this is plain array code, while the networks run on libraries tuned for
-years.
+Each EM iteration is heavier than a network step, since it runs BP on every training sequence. EM needs far fewer
+iterations, though, and on the same CPU the neural kernel reaches the lowest loss of each network before the network
+itself does (\cref{app:compute}). Once learned, the kernel is also cheap to use: BP denoises a sequence in milliseconds,
+in a time that grows only linearly with its length. All of this is plain array code, while the networks run on
+libraries tuned for years.
 
 \subsection{When the data are not first-order Markov}
 \label{sec:nonmarkov}
@@ -411,13 +396,13 @@ noise it improves on the first-order kernel at every $H\neq\frac12$, is the most
 or beats the window CNN from there upwards. Memory as long as that of fractional Gaussian noise at large $H$ needs a larger state, which we
 turn to next.
 
-\paragraph{Higher orders.} The same idea works for any order $m$: the states $\mathbf s_k=(a_{k-m+1},\dots,a_k)$,
+The same idea works for any order $m$: the states $\mathbf s_k=(a_{k-m+1},\dots,a_k)$,
 each holding the last $m$ values, form a first-order chain. Each new state keeps $m-1$ values of the previous one and
 adds a single new value, drawn from $K(a_{k+1}\mid\mathbf s_k)$. BP, EM and Tweedie's formula
 therefore apply unchanged, with messages on a grid of $N_g^m$ states, and the neural kernel takes $m+1$ inputs instead
 of two. The order itself can be chosen from data, by the likelihood that BP computes on validation sequences. One BP
-sweep costs $O(dN_g^{m+1})$ operations, so the grid is practical for small orders, such as the second-order kernel above
-with $101^2$ states. For longer memory, the natural next step is a hidden chain whose small state summarises the past,
+sweep costs $O(dN_g^{m+1})$ operations, so the grid is practical for small orders, such as the second-order kernel
+above. For longer memory, the natural next step is a hidden chain whose small state summarises the past,
 as in a hidden Markov model (\cref{sec:discussion}).
 
 \begin{figure}[t]
@@ -473,18 +458,26 @@ on the same windows. We end with a first step towards sequences of frames.
 \subsection{The stochastic Allen--Cahn field}
 \label{sec:allen-cahn}
 
-The stochastic Allen--Cahn equation \cite{allen1979microscopic,dapratozabczyk2014} describes a field $\phi$ that
-relaxes in the double-well potential $V(\phi)=\tfrac14(\phi^2-1)^2$ while being shaken by heat,
-$\partial_\tau\phi=\partial_x^2\phi-V'(\phi)+\sqrt{2\Theta}\,\eta$, with space-time white noise $\eta$ at temperature
-$\Theta$. On a lattice of spacing $h$ its stationary law is proportional to
-$\exp\{-\Theta^{-1}\sum_i[(\phi_{i+1}-\phi_i)^2/2h+hV(\phi_i)]\}$: a nearest-neighbour chain, so everything above
-applies directly. What makes it harder than the Laplace chain is that the \emph{shape} of the next value's law depends
-on the current value: between the two wells it is broad, inside a well it is narrow and one-sided. We use $\Theta=0.3$,
-where the field sits in one well or the other with sharp jumps between them, and chains of $d=32$ sites with $h=1$.
-Over time the field forms domains in one well or the other, separated by walls that wander, meet and annihilate
-(\cref{fig:applications}a); a sequence is a snapshot of $d$ neighbouring sites. We draw the sequences exactly from the
-stationary law, scale them to unit variance and follow the protocol of the Laplace chain: from 32 to $32{,}768$
-training sequences, 256 validation and 512 test sequences, 8 seeds, and the exact score from BP with the true kernel.
+The stochastic Allen--Cahn equation \cite{allen1979microscopic,dapratozabczyk2014} describes a field $\phi(x,\tau)$
+that relaxes in a double-well potential while being shaken by heat,
+\begin{align}
+    \partial_\tau\phi&=\partial_x^2\phi-V'(\phi)+\sqrt{2\Theta}\,\eta,
+    \label{eq:allen-cahn}\\
+    V(\phi)&=\tfrac14\big(\phi^2-1\big)^2,
+    \label{eq:double-well}
+\end{align}
+where $\eta$ is space-time white noise and $\Theta$ the temperature. On a lattice of spacing $h$, its stationary law is
+\begin{equation}
+    p(\boldsymbol\phi)\propto\exp\bigg\{-\frac1\Theta\sum_i\bigg[\frac{(\phi_{i+1}-\phi_i)^2}{2h}+hV(\phi_i)\bigg]\bigg\},
+    \label{eq:allen-cahn-law}
+\end{equation}
+which couples only neighbouring sites: the field along space is a first-order chain, and everything above applies
+directly. What makes it harder than the Laplace chain is that the \emph{shape} of the next value's law depends on the
+current value: between the two wells it is broad, inside a well it is narrow and one-sided. We take $\Theta=0.3$, where
+the field sits in one well or the other with sharp jumps between them. Over time it forms domains in either well,
+separated by walls that wander, meet and annihilate (\cref{fig:applications}a), and a sequence is a snapshot of $d=32$
+neighbouring sites. We draw the sequences exactly from \cref{eq:allen-cahn-law}, so, as for the Laplace chain, BP with
+the true kernel gives the exact score (\cref{app:data}).
 
 \Cref{fig:results}b and \cref{tab:all} compare the same models, and here the neural kernel shows what a flexible kernel
 can do. It learns the state-dependent law (\cref{fig:summary}b), it is more accurate than every network and the gap widens with $n$. From noisy sequences alone it recovers the two wells: the law of two consecutive values
@@ -498,21 +491,15 @@ mixture therefore stays at the loss of the linear denoiser.
 \label{sec:hairpin}
 
 We then turn to a real measurement. A single DNA hairpin is held at constant force in an optical trap, and its
-extension is recorded as it folds and unfolds \cite{woodside2006nanomechanical,greenleaf2005passive}. We use the
-recording of the hairpin 20R55/4T at 13.24\,pN \cite{woodside2006nanomechanical}, distributed with the \texttt{pymbar}
-package: $12{,}500$ points, one every 0.4\,ms. At this force the two states, about 17\,nm apart, are visited equally
-often, and the molecule hops between them (\cref{fig:applications}b). The recording is a first-order chain $a_k$ seen
-through white instrument noise, $y_k=a_k+\sigma z_k$ with $z_k$ standard Gaussian. For such a chain the noise level can
-be read off the autocovariances $C_j$ of the recording, $\sigma^2=C_0-C_1^2/C_2$; here the instrument noise carries
-about a sixth of the variance. Rescaled by $(1+\sigma^2)^{-1/2}$, a measured window is then exactly a noisy sequence at
-a known noise level, so EM runs on it unchanged. For the DSM loss, the measured window plays the role of the clean
-sequence, and BP runs on the hidden chain with $\ell_t(x_k\mid a_k)=\mathcal N(x_k;e^{-t}a_k,e^{-2t}\sigma^2+\Delta_t)$.
-
-We split the recording in time into training (first 60\%), validation (10\%) and test (30\%) blocks, standardise it
-with the training block and cut windows of $d=32$ sites: 934 overlapping training windows, from which each of 8 seeds
-draws its own $n$, from 16 to 256, and 39 validation and 117 test windows. EM runs for up to $2{,}400$ iterations, and
-the networks are trained with the DSM loss on the same measured windows. We report the DSM loss itself, since the
-Bayes loss of real data is unknown.
+extension is recorded as it folds and unfolds \cite{woodside2006nanomechanical,greenleaf2005passive}. We use a
+published recording \cite{woodside2006nanomechanical}, at a force where the folded and the unfolded state are visited
+equally often, so the molecule keeps hopping between them (\cref{fig:applications}b). The recording is a first-order chain $a_k$
+seen through white instrument noise, $y_k=a_k+\sigma z_k$ with $z_k$ standard Gaussian. The level of this noise can be
+read off the recording itself, from its autocovariances, and here it carries about a sixth of the variance. Since it
+simply adds to the diffusion noise, a measured window is, after rescaling, a noisy sequence at a known noise level, and
+EM runs on it unchanged (\cref{app:data}). For the DSM loss, the measured window plays the role of the clean sequence.
+We cut the recording in time into training, validation and test blocks, take windows of $d=32$ sites, and report the
+DSM loss itself, since the Bayes loss of real data is unknown.
 
 The neural kernel, with its few hundred parameters, is the most accurate denoiser at every training-set size. From only
 a handful of windows it already beats the window CNN, the transformer, the global MLP and the linear denoiser in every
@@ -530,13 +517,10 @@ decays by a constant factor per frame, and each spike adds a jump, $c_{k+1}=\gam
 \cite{vogelstein2009spike,friedrich2017fast}; the fluorescence is $c_k$ seen through white noise, as for the hairpin. If
 spikes were independent from frame to frame, the calcium would be a first-order chain.
 
-We use the ten datasets of the Spikefinder challenge \cite{berens2018community}, recorded at 100\,Hz with different
-indicators. For each neuron we average blocks of four samples (25\,Hz), remove slow drifts of the baseline with a
-running 10th percentile over 30\,s, standardise, and read the noise level off the autocovariances, as for the hairpin.
-Windows have $d=32$ frames and do not overlap. Each of four seeds splits the neurons of every dataset: 30\% are test
-neurons, and the training and validation windows come from the others, so every model is tested on neurons it has never
-seen. Each dataset gets its own models, from 16 to 512 training windows, trained as for the hairpin, and BP uses 561
-points on $[-14,14]$, since the rises reach far into the tail.
+We use the ten datasets of the Spikefinder challenge \cite{berens2018community}, recorded with different indicators.
+After removing slow drifts of the baseline, we read the noise level off the autocovariances, as for the hairpin, and
+cut the fluorescence of each neuron into windows of $d=32$ frames (\cref{app:data}). Each dataset gets its own models,
+and the test neurons are kept apart, so every model is tested on neurons it has never seen.
 
 The neural kernel learns the rise and the decay (\cref{fig:applications}c, bottom): from each value, the next one
 either decays a little, along the diagonal, or jumps up. With few windows, where data are scarce, it is the most
@@ -553,8 +537,8 @@ needs to be learned, and BP turns it into the score of a noisy clip of any lengt
 small molecule whose shape is set by two backbone angles $(\phi,\psi)$. In molecular dynamics
 \cite{nuske2017markov,wehmeyer2018time}, recorded every 10\,ps, the molecule stays in one of three stable shapes and now
 and then hops to another (\cref{fig:applications}d), so each frame is a state of two numbers. The kernel is a neural
-kernel on these states, with a few thousand parameters; since the clips are clean, it is fitted by maximum likelihood of
-the transitions, and BP runs on a $48\times48$ grid. Trained on clips of 32 frames, it is the most accurate denoiser at
+kernel on these states, fitted to the clean clips by maximum likelihood, and BP runs on a two-dimensional grid. Trained
+on clips of 32 frames, it is the most accurate denoiser at
 every training-set size, clearly so with few clips. On clips of 96 frames it stays about as accurate, while the loss of
 the transformer grows (\cref{app:frames}). For real videos the state would have to be learned from the images, for
 example as the latent of an autoencoder, and kept small enough for the grid; we leave this extension to future work.
@@ -665,10 +649,40 @@ Allen--Cahn field it is the kernel's own stationary law on the grid.
 training, validation and test sequences, and keeps the checkpoint with the lowest DSM loss on validation sequences.
 With noisy data alone, EM could select instead by the likelihood of noisy validation sequences, which BP computes.
 
-\paragraph{M-steps.} The mixture has a closed-form M-step \cite{meng1993maximum}: the weights, means and variances of
-the components are those of the residuals $g_i-\alpha g_j$, weighted by $\Xi_{ij}$ and the responsibilities, and
-$\alpha$ is a weighted least-squares slope. For the Fourier family $Q$ is concave, so a few gradient steps are enough.
-The M-step of the neural kernel is in \cref{sec:kernel-families}.
+\paragraph{Data.}
+\label{app:data}
+On the Laplace chain and the Allen--Cahn field ($h=1$, scaled to unit variance), $n$ runs from 32 to $32{,}768$
+training sequences of $d=32$ sites, with 256 validation and 512 test sequences and 8 seeds. The hairpin recording is
+that of the hairpin 20R55/4T at 13.24\,pN \cite{woodside2006nanomechanical}, distributed with the \texttt{pymbar}
+package: $12{,}500$ points, one every 0.4\,ms, with the two states about 17\,nm apart. For a first-order chain seen
+through white noise, $y_k=a_k+\sigma z_k$, the autocovariances $C_j$ of the recording give the noise level,
+$\sigma^2=C_0-C_1^2/C_2$. Rescaled by $(1+\sigma^2)^{-1/2}$, a measured window is exactly a noisy sequence at a known
+noise level, and for the DSM loss BP runs on the hidden chain with
+$\ell_t(x_k\mid a_k)=\mathcal N(x_k;e^{-t}a_k,e^{-2t}\sigma^2+\Delta_t)$. The recording is split in time into training
+(first 60\%), validation (10\%) and test (30\%) blocks and standardised with the training block. Windows of $d=32$
+sites give 934 overlapping training windows, from which each of 8 seeds draws its own $n$, from 16 to 256, and 39
+validation and 117 test windows. For calcium imaging, the Spikefinder recordings, at 100\,Hz, are averaged over blocks
+of four samples (25\,Hz); slow drifts of the baseline are removed with a running 10th percentile over 30\,s, and each
+neuron is standardised. Windows have $d=32$ frames and do not overlap. Each of four seeds splits the neurons of every
+dataset: 30\% are test neurons, and the training and validation windows come from the others. Each dataset gets its
+own models, from 16 to 512 training windows, and BP uses 561 points on $[-14,14]$, since the rises reach far into the
+tail.
+
+\paragraph{Neural kernel.}
+\label{app:neural-kernel}
+The energy $E_\theta$ of \cref{eq:neural-kernel} is a multilayer perceptron that takes the pair $(a,a')$, rescaled from
+the grid to $[-2,2]$, through two hidden layers of 16 units with SiLU activations to a single number: 337 parameters in
+all. The last layer starts at zero, so the first kernel is uniform on the grid and everything it learns comes from the
+data. Each M-step takes ten Adam steps \cite{kingma2015adam} on $Q$, averaged over the transitions so that the step does
+not depend on $n$, with a step size of at most $10^{-2}$. If $Q$ has not increased, the M-step is redone from the same
+start at half the step size, so $Q$ never decreases; after a step that works at once, the step size grows by a quarter.
+On the synthetic chains EM runs for up to 800 iterations, and on the recordings for up to $2{,}400$.
+
+\paragraph{M-steps.} With $C=8$ components, the mixture has 25 parameters and a closed-form M-step
+\cite{meng1993maximum}: the weights, means and variances of the components are those of the residuals $g_i-\alpha g_j$,
+weighted by $\Xi_{ij}$ and the responsibilities, and $\alpha$ is a weighted least-squares slope. For the Fourier family
+$Q$ is concave, so a few gradient steps are enough. The second-order kernel of \cref{sec:nonmarkov} is a mixture on
+pairs of sites, with BP on $101^2$ pair states.
 
 \paragraph{Clean against noisy sequences.}
 \label{app:clean-vs-em}
