@@ -331,26 +331,41 @@ Gaussians,
 \end{equation}
 with weights $\pi_c$, means $\mu_c$ and variances $s_c^2$. With $C=8$ it has 25 parameters, and its M-step is almost in
 closed form. The second writes the logarithm of the law of $\varepsilon_k$ as a short Fourier series; its M-step is
-concave. The third, the neural kernel, drops the shift structure and assumes nothing beyond the Markov property,
+concave. The third, the neural kernel of \cref{sec:neural-kernel}, drops the shift structure and assumes nothing beyond
+the Markov property. On the Laplace chain all three come close to the true law from noisy sequences alone, and closer
+as $n$ grows (\cref{fig:families-main}). When clean sequences are available, the same kernels can also be fitted
+directly by maximum likelihood (\cref{app:clean-vs-em}).
+
+\subsection{The neural kernel}
+\label{sec:neural-kernel}
+
+The neural kernel writes the transition density through an energy,
 \begin{equation}
     K_\theta(a'\mid a)=\frac{\exp[-E_\theta(a,a')]}{\int\exp[-E_\theta(a,u)]\,du},
     \label{eq:neural-kernel}
 \end{equation}
-where the energy $E_\theta$ is a small network. Unlike the first two, it can follow a law whose shape changes with the
-current value, as in the double well of \cref{sec:allen-cahn}. On the Laplace chain all three come close to the true
-law from noisy sequences alone, and closer as $n$ grows (\cref{fig:families-main}). When clean sequences are available,
-the same kernels can also be fitted directly by maximum likelihood (\cref{app:clean-vs-em}).
+where the energy $E_\theta$ is a small neural network. Any positive kernel can be written in this form, so no shape is
+assumed: unlike the first two families, the neural kernel can follow a law whose shape changes with the current value,
+as in the double well of \cref{sec:allen-cahn}. It is the kernel we take to real data in \cref{sec:applications}.
 
-\paragraph{The neural kernel in practice.} $E_\theta$ is a multilayer perceptron that takes the pair $(a,a')$, rescaled
-from the grid to $[-2,2]$, through two hidden layers of 16 units with SiLU activations to a single number: 337
-parameters in all. The integral in \cref{eq:neural-kernel} is the sum over the BP grid, so $K_\theta$ is a valid
-transition density whatever the weights, and it is exactly the kernel that BP uses. The last layer starts at zero, so
-the first kernel is uniform on the grid: everything it knows comes from the data. Each M-step is ten Adam steps
-\cite{kingma2015adam} with step size $10^{-2}$ on $Q$ (\cref{eq:em-objective}), averaged over the transitions so that
-the step does not depend on $n$. If $Q$ has not increased, the M-step is redone from the same start at half the step
-size, so $Q$ never decreases. Gradients flow through the kernel and its normalisation only, never through BP. On the
-synthetic chains EM runs for up to 800 iterations and, as for the networks, we keep the checkpoint with the lowest DSM
-loss on validation sequences.
+\paragraph{Network.} $E_\theta$ is a multilayer perceptron that takes the pair $(a,a')$, rescaled from the grid to
+$[-2,2]$, through two hidden layers of 16 units with SiLU activations to a single number: 337 parameters in all. The
+integral in \cref{eq:neural-kernel} is the sum over the BP grid, so whatever the weights, $K_\theta$ is a matrix of
+transition probabilities on the grid, and it is exactly the kernel that BP uses. The last layer starts at zero, so the
+first kernel is uniform on the grid: everything it knows comes from the data.
+
+\paragraph{M-step.} With the neural kernel, $Q$ in \cref{eq:em-objective} is a log-likelihood of the transitions,
+weighted by the soft histogram $\Xi$, and its gradient has a simple form: the gradient of $-E_\theta$ averaged over
+$\Xi$, minus the same average with each next value drawn from the current kernel instead. Each M-step therefore lowers
+the energy of the transitions the data show and raises it where the kernel puts too much mass. It takes ten Adam steps
+\cite{kingma2015adam} on $Q$, averaged over the transitions so that the step does not depend on $n$, with a step size of
+at most $10^{-2}$. If $Q$ has not increased, the M-step is redone from the same start at half the step size, so $Q$
+never decreases; after a step that works at once, the step size grows by a quarter. Gradients flow through the kernel
+and its normalisation only, never through BP.
+
+\paragraph{Training.} On the synthetic chains EM runs for up to 800 iterations, and on the recordings of
+\cref{sec:applications} for up to $2{,}400$. As for the networks, we keep the checkpoint with the lowest DSM loss on
+validation sequences.
 
 \subsection{Comparison with neural denoisers}
 \label{sec:neural-denoisers}
@@ -433,11 +448,14 @@ as in a hidden Markov model (\cref{sec:discussion}).
   in time (simulated for illustration; the sequences of \cref{sec:allen-cahn} are snapshots of it): domains in one well
   (blue) or the other (red), separated by walls that wander. (b) The extension of the DNA hairpin at 13.24\,pN, every
   0.4\,ms: it hops between the folded and the unfolded state. (c) The fluorescence of one neuron (Spikefinder dataset 7)
-  at 25\,Hz, with the recorded spikes as ticks. Grey bands: one window of $d=32$ sites. Bottom: what the neural kernel
-  learns from these data, on a logarithmic colour scale, averaged over seeds. (a, b) The law of two consecutive values,
+  at 25\,Hz, with the recorded spikes as ticks. (d) One backbone angle of alanine dipeptide, $\psi$, every 10\,ps: it
+  hops between stable shapes. Grey bands: one window of $d=32$ sites. Bottom, (a)--(c): what the neural kernel learns
+  from these data, on a logarithmic colour scale, averaged over seeds. (a, b) The law of two consecutive values,
   $\pi(a_k)K(a_{k+1}\mid a_k)$ with $\pi$ the stationary law of $K$: one peak per well and, on the hairpin, the hops
   between the two states; contours: the same law for the true kernel of the field. (c) The kernel
-  $K(a_{k+1}\mid a_k)$, each column scaled to its maximum: a fast rise above the diagonal and a slow decay along it.}
+  $K(a_{k+1}\mid a_k)$, each column scaled to its maximum: a fast rise above the diagonal and a slow decay along it.
+  Bottom (d): the two backbone angles $(\phi,\psi)$ in the data, the state of each frame in \cref{sec:frames}: three
+  stable shapes.}
   \label{fig:applications}
 \end{figure*}
 
@@ -456,9 +474,9 @@ as in a hidden Markov model (\cref{sec:discussion}).
 \end{table}
 
 We now take the method beyond the Laplace chain, to a simulated physical field and two laboratory recordings
-(\cref{fig:applications}). In each case the kernel is the neural kernel of \cref{sec:kernel-families}, learned by EM
+(\cref{fig:applications}). In each case the kernel is the neural kernel of \cref{sec:neural-kernel}, learned by EM
 from noisy windows of $d=32$ sites, and BP does the rest; the networks are those of \cref{sec:neural-denoisers}, trained
-on the same windows.
+on the same windows. We end with a first step towards sequences of frames.
 
 \subsection{The stochastic Allen--Cahn field}
 \label{sec:allen-cahn}
@@ -535,6 +553,20 @@ or a burst of spikes makes the next value depend on more than the current one. A
 this, which is a limit of the method as it stands, and with more data the networks overtake it (every $n$ in
 \cref{app:networks}). A hidden chain that carries the spikes themselves is the natural next step.
 
+\subsection{Sequences of frames}
+\label{sec:frames}
+
+Video diffusion models learn the law of a whole clip with one large network over space and time. When the frames follow a first-order chain in a small state, only the kernel of that state
+needs to be learned, and BP turns it into the score of a noisy clip of any length. A first test is alanine dipeptide, a
+small molecule whose shape is set by two backbone angles $(\phi,\psi)$. In molecular dynamics
+\cite{nuske2017markov,wehmeyer2018time}, recorded every 10\,ps, the molecule stays in one of three stable shapes and now
+and then hops to another (\cref{fig:applications}d), so each frame is a state of two numbers. The kernel is a neural
+kernel on these states, with a few thousand parameters; since the clips are clean, it is fitted by maximum likelihood of
+the transitions, and BP runs on a $48\times48$ grid. Trained on clips of 32 frames, it is the most accurate denoiser at
+every training-set size, clearly so with few clips. On clips of 96 frames it stays about as accurate, while the loss of
+the transformer grows (\cref{app:frames}). For real videos the state would have to be learned from the images, for
+example as the latent of an autoencoder, and kept small enough for the grid; we leave this extension to future work.
+
 \section{Discussion}
 \label{sec:discussion}
 
@@ -543,7 +575,7 @@ posterior, which stays a tree. BP turns a kernel, a function of two numbers, int
 and EM learns the kernel from noisy data with BP as its E-step, without ever differentiating through it. A small neural
 kernel removes the need to choose a parametric family. It needs far fewer training sequences than the networks to reach
 the same loss on synthetic chains and on the Allen--Cahn field, and it is the most accurate denoiser on a real
-single-molecule recording.
+single-molecule recording and on the frames of a simulated molecule.
 
 \paragraph{What this suggests for diffusion models.} If the data are first-order Markov, do not learn the score; learn the kernel and use BP to get the score.
 
@@ -551,10 +583,8 @@ single-molecule recording.
 $m$ numbers, from the order of the chain (\cref{sec:nonmarkov}) or from the dimension of each site, needs $N_g^m$ points,
 so the method suits small states; here they have one or two numbers. The grid also limits how small $t$ can be. When
 the data are only approximately first order, as in calcium imaging (\cref{sec:calcium}), the first-order kernel is
-misspecified and the networks overtake it as data grow. Richer latent chains are the natural extension. Video is
-another possible extension: video diffusion models learn the law of a whole clip with one large network, but when
-the frames follow a first-order chain in a small state, a kernel on that state and BP over time would give the score
-of a clip of any length. We leave this to future work.
+misspecified and the networks overtake it as data grow. Richer latent chains are the natural extension, and with a
+learned state they could also reach video (\cref{sec:frames}).
 
 \paragraph{Related work.} EM with forward--backward as the E-step is the classical way to fit hidden Markov and
 state-space models \cite{baum1970,rabiner1989tutorial,shumway1982em,cappe2005}, and grids for non-Gaussian filtering go
@@ -753,6 +783,43 @@ approximately first order (\cref{sec:calcium}).
   \small
   \setlength{\tabcolsep}{3.5pt}
   \input{figures/draft-dec05/tab_calcium_dsm.tex}
+\end{table}
+
+\section{Sequences of frames}
+\label{app:frames}
+
+\paragraph{Data.} The two backbone angles of alanine dipeptide come from three molecular-dynamics trajectories of
+250\,ns \cite{nuske2017markov,wehmeyer2018time}, taken every 10\,ps. Each angle is cut where it is least populated, so
+that no stable shape is split, and the pair is standardised with the training data. Each trajectory is split in time
+into training (first 60\%), validation (10\%) and test (30\%) blocks. Training clips of 32 frames start every fourth
+frame, and each of 8 seeds draws its own $n$ clips, from 16 to $4{,}096$. The validation clips and the test clips, 512
+of 32 frames and 128 of 96, are the same for every seed and model.
+
+\paragraph{Models.} The kernel is a neural kernel on the states $\mathbf z_k=(\phi_k,\psi_k)$: its energy is a network
+on $(\mathbf z,\mathbf z',\mathbf z'-\mathbf z)$ with two hidden layers of 64 units, $4{,}673$ parameters, normalised
+on a grid of $48\times48$ states. Since the clips are clean, it is fitted by maximum likelihood of the transitions,
+with Adam on batches of 256 transitions for up to $4{,}000$ steps, keeping the checkpoint with the lowest DSM loss on
+validation clips. The first frame has the law of the training frames on the grid, and BP over the frames gives the
+score. The networks are the transformer of \cref{sec:neural-denoisers}, with relative positions or, as in video
+diffusion transformers, absolute ones, and a diffusion U-Net over time with about $740{,}000$ parameters, all trained
+with the DSM loss on the same clips. Every model is trained on clips of 32 frames and tested on clips of 32 and of 96.
+The linear denoiser is that of a stationary process with the mean and covariance of the training frames.
+
+\paragraph{Results.} The kernel has the lowest median loss at every $n$ and for both clip lengths
+(\cref{tab:alanine}). From 256 clips on it is more accurate than every network in every seed; with 16 and 64 clips, a
+transformer beats it in at most two seeds of eight. On clips of 96 frames its loss barely changes, while the
+transformers, trained on 32 frames, lose accuracy: by about an eighth with relative positions, and up to two and a
+half times with absolute ones. The U-Net comes within two percent of the kernel only at $n=4{,}096$.
+
+\begin{table}[!htbp]
+  \caption{Alanine dipeptide: test DSM loss from $n$ training clips, medians over the same 8 seeds and clips for every
+  model. Every model is trained on clips of 32 frames and tested on clips of 32 and of 96. Kernel: maximum likelihood
+  from the training clips, used inside BP. Transformers with relative (rel.) or absolute (abs.) positions and U-Net:
+  trained with the DSM loss. Last row of each block: the linear denoiser. Lowest loss in bold.}
+  \label{tab:alanine}
+  \centering
+  \small
+  \input{figures/draft-dec08/tab_alanine_dsm.tex}
 \end{table}
 
 \end{document}
