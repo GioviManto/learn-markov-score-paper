@@ -300,9 +300,7 @@ transitions hidden under the noise. In the M-step, the kernel is refitted to thi
     Q(\theta)=\iint\Xi(a,a')\,\log K_\theta(a'\mid a)\,da\,da'
     \label{eq:em-objective}
 \end{equation}
-over its parameters $\theta$. No round of EM lowers the likelihood of the noisy sequences
-\cite{dempster1977maximum,wu1983}, which BP also computes (\cref{app:bp}). With clean sequences there is nothing to
-hide: $\Xi$ is the ordinary histogram of the transitions, and a single M-step is plain maximum likelihood.
+over its parameters $\theta$. With clean sequences $\Xi$ is the ordinary histogram of the transitions, and a single M-step is plain maximum likelihood.
 
 Two things make this simple in practice. BP only builds $\Xi$, which stays fixed during the M-step, so we never
 differentiate through the messages. And the noise level enters only through $\ell_t$, so one kernel, learned once,
@@ -351,8 +349,7 @@ as in the double well of \cref{sec:allen-cahn}. It is the kernel we take to real
 \paragraph{Network.} $E_\theta$ is a multilayer perceptron that takes the pair $(a,a')$, rescaled from the grid to
 $[-2,2]$, through two hidden layers of 16 units with SiLU activations to a single number: 337 parameters in all. The
 integral in \cref{eq:neural-kernel} is the sum over the BP grid, so whatever the weights, $K_\theta$ is a matrix of
-transition probabilities on the grid, and it is exactly the kernel that BP uses. The last layer starts at zero, so the
-first kernel is uniform on the grid: everything it knows comes from the data.
+transition probabilities on the grid, and it is exactly the kernel that BP uses. 
 
 \paragraph{M-step.} With the neural kernel, $Q$ in \cref{eq:em-objective} is a log-likelihood of the transitions,
 weighted by the soft histogram $\Xi$, and its gradient has a simple form: the gradient of $-E_\theta$ averaged over
@@ -373,10 +370,8 @@ validation sequences.
 The usual approach learns the whole denoiser instead: a network takes the noisy sequence, predicts the added noise and
 is trained with the DSM loss (\cref{eq:dsm}). We compare with three such networks: a global MLP with two hidden layers
 of 128 units, a window CNN that sees only the four nearest sites on each side, and a transformer with two layers of
-width 32 and four heads. Each is trained on the clean training sequences, with a noise level drawn from the twelve and
-fresh noise at every step (Adam, batch 64, 32{,}000 steps), and keeps the checkpoint with the lowest validation loss.
-The architecture and step size were chosen on separate seeds. EM, in contrast, sees each training sequence only once,
-noised at a single one of the twelve levels. Three more networks are in \cref{app:networks}.
+width 32 and four heads.
+The architecture and step size were chosen on separate seeds. Three more networks are in \cref{app:networks}.
 
 \begin{figure*}[t]
   \centering
@@ -390,16 +385,13 @@ noised at a single one of the twelve levels. Three more networks are in \cref{ap
 
 \paragraph{Results.}
 \label{sec:results}
-On the Laplace chain, both learned kernels are more accurate than every network at every number of training sequences,
-and the gap grows with $n$ (\cref{fig:results}a, \cref{tab:all}). The networks level off: the window CNN close to the
-linear denoiser, the locality limit of \cref{sec:gaussian}, and the transformer somewhat lower. The kernels keep
-improving, towards the Bayes loss. The three other networks tell the same story (\cref{app:networks}).
+On the Laplace chain, both learned kernels are more accurate than every network at every number of training sequences. (\cref{fig:results}a, \cref{tab:all}). The three other networks tell the same story (\cref{app:networks}).
 
 \paragraph{Cost.}
 \label{sec:steps}
 An EM iteration is heavier than a network step: it runs BP on every training sequence, which takes seconds rather than
 milliseconds. But EM needs far fewer iterations. On the same CPU thread, the neural kernel reaches the lowest loss of
-each network before the network itself does, the transformer's in about half the time, and then keeps going down
+each network before the network itself does
 (\cref{app:compute}). Using the kernel is cheap too: BP denoises a sequence in a few milliseconds, and its cost grows only
 linearly with the length of the sequence. All of this is plain array code, while the networks run on libraries tuned for
 years.
