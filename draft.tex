@@ -229,7 +229,7 @@ Each clean value is a real number, so a BP message is a function on the real lin
 integrals in \cref{eq:bp} have no closed form. We simply put them on a grid: $N_g=401$ uniform points on $[-8,8]$
 (spacing $h=0.04$) with trapezoidal weights. A message becomes a vector of $401$ numbers, the kernel a $401\times401$
 matrix, and each integral a matrix--vector product. The messages are normalised after each update, and a sequence costs
-$O(dN_g^2)$ operations, still linear in $d$. The grid is easy to check, by refining it and widening the domain. On the
+$O(dN_g^2)$ operations, still linear in $d$. The grid can be checked by increasing the grid points and widening the domain. On the
 Gaussian chain, where the exact score is known from the precision matrix, grid BP matches it to floating-point rounding
 at every noise level we use, already with $101$ points. A spiky density needs more points than a smooth one, so we use
 $401$. On the Laplace chain, whose score is close to a step at small noise, the DSM loss of grid BP on $401$ points
@@ -277,13 +277,21 @@ of \cref{sec:locality}, where the exact score is known.
   \label{fig:em-loop}
 \end{figure}
 
-The training sequences are noisy, each at one noise level, and we never see the clean chains underneath. This is the
-classical setting of hidden Markov models, with the clean sequence as the hidden chain and the diffusion noise as the
-observation, and the classical answer is expectation--maximisation (EM) \cite{dempster1977maximum}, as in the
-Baum--Welch algorithm \cite{baum1970,rabiner1989tutorial}. EM alternates two simple steps. In the E-step, BP runs with
+The training sequences are noisy, each at one noise level, and we never see the clean chains underneath. This is the setting of hidden Markov models, with the clean sequence as the hidden chain and the diffusion noise as the
+observation, and the answer is expectation--maximisation (EM) \cite{dempster1977maximum}, as in the
+Baum--Welch algorithm \cite{baum1970,rabiner1989tutorial}. EM alternates two steps. In the E-step, BP runs with
 the current kernel on every training sequence and gives, for each pair of neighbouring sites, how likely each pair of
 clean values is:
-$p(a_k=a,a_{k+1}=a'\mid\mathbf x)\propto f_k(a)\,K(a'\mid a)\,\ell_t(x_{k+1}\mid a')\,b_{k+1}(a')$. Added up over sites
+
+\begin{equation}
+\begin{aligned}
+p(a_k=a,a_{k+1}=a'\mid\mathbf{x})
+\propto\;& f_k(a)\,K(a'\mid a)\\
+&\times \ell_t(x_{k+1}\mid a')\,b_{k+1}(a')
+\end{aligned}
+\end{equation}
+
+Added up over sites
 and sequences, these give $\Xi(a,a')$, the expected number of jumps from $a$ to $a'$: a soft histogram of the
 transitions hidden under the noise. In the M-step, the kernel is refitted to this histogram, by maximising
 \begin{equation}
@@ -292,7 +300,7 @@ transitions hidden under the noise. In the M-step, the kernel is refitted to thi
 \end{equation}
 over its parameters $\theta$. With clean sequences $\Xi$ is the ordinary histogram of the transitions, and a single M-step is plain maximum likelihood.
 
-Two things make this simple in practice. BP only builds $\Xi$, which stays fixed during the M-step, so we never
+Two things make this handy. BP only builds $\Xi$, which stays fixed during the M-step, so we never
 differentiate through the messages. And the noise level enters only through $\ell_t$, so one kernel, learned once,
 gives the score at every noise level.
 
@@ -300,8 +308,8 @@ gives the score at every noise level.
 \label{sec:kernel-families}
 
 EM works with any kernel that can be refitted to $\Xi$, so we can choose how flexible the kernel is. We use three, from
-simple to general. The first two assume that the next value is a scaled copy of the current one plus independent noise,
-$a_{k+1}=\alpha a_k+\varepsilon_k$, and learn only the law of $\varepsilon_k$. The simplest is a mixture of $C$
+simple to general. The first two are parametric and assume that the next value is a scaled copy of the current one plus independent noise,
+$a_{k+1}=\alpha a_k+\varepsilon_k$, learning only the law of $\varepsilon_k$. The simplest is a mixture of $C$
 Gaussians,
 \begin{equation}
     K(a'\mid a)=\sum_{c=1}^{C}\pi_c\,\mathcal N\big(a'-\alpha a;\,\mu_c,\,s_c^2\big),
@@ -309,7 +317,7 @@ Gaussians,
 \end{equation}
 with weights $\pi_c$, means $\mu_c$ and variances $s_c^2$. With a handful of components it has a few dozen parameters,
 and its M-step is almost in closed form. The second writes the logarithm of the law of $\varepsilon_k$ as a short
-Fourier series, whose M-step is concave. The third, the neural kernel, drops the shift structure altogether
+Fourier series, whose M-step is concave. The third, the neural kernel, is much more flexible
 (\cref{sec:neural-kernel}). On the Laplace chain all three come close to the true law from noisy sequences alone, and
 closer as $n$ grows (\cref{fig:families-main}). When clean sequences are available, the same kernels can also be fitted
 directly by maximum likelihood (\cref{app:clean-vs-em}).
@@ -378,7 +386,7 @@ Once learned, the kernel is cheap to use: BP denoises a sequence in milliseconds
 \label{sec:nonmarkov}
 
 Real data are rarely exactly first-order Markov, so we check what happens when they are not. Fractional Gaussian noise
-is a clean test: a stationary Gaussian sequence whose memory is set by the Hurst index $H$, first-order Markov only at
+is a test: a stationary Gaussian sequence whose memory is set by the Hurst index $H$, first-order Markov only at
 $H=\frac12$, where it is white noise (\cref{fig:nonmarkov-fgn}). At $H=\frac12$ the first-order kernel is far more
 accurate than every network, the transformer included. Away from it, the kernel learns the closest first-order chain
 and stops there, while the networks, which see several neighbours or the whole sequence, get ahead; the transformer,
@@ -468,7 +476,7 @@ neighbouring sites. We draw the sequences exactly from \cref{eq:allen-cahn-law},
 the true kernel gives the exact score (\cref{app:data}).
 
 \Cref{fig:results}b \textcolor{blue}{compares} the same models, and here the neural kernel shows what a flexible kernel
-can do. It learns the state-dependent law (\cref{fig:summary}b), it is more accurate than every network and the gap widens with $n$. From noisy sequences alone it recovers the two wells: the law of two consecutive values
+can do. It learns the state-dependent law (\cref{fig:summary}b), it is more accurate than every network and the gap widens with $n$. It recovers the two wells: the law of two consecutive values
 that it implies matches that of the true kernel (\cref{fig:applications}a, bottom). The mixture of
 \cref{sec:kernel-families}, in contrast, assumes the shift structure: the law of $a_{k+1}-\alpha a_k$ is the same
 whatever $a_k$, which is not true here. Averaged over the current value, $a_{k+1}-\alpha a_k$ is almost Gaussian, so the
@@ -700,10 +708,10 @@ pairs of sites, with BP on $101^2$ pair states.
 \begin{figure*}[!htbp]\color{blue}\captionsetup{font+=bluecap}
   \centering
   \includegraphics{draft-dec13/fig_kernels_v8}
-  \caption{What the kernels learn by EM from noisy Laplace sequences: the learned law of the next step
-  $\varepsilon=a_{k+1}-\alpha a_k$ given $a=0$, $K(\varepsilon\mid a=0)$, from $n=128$, $512$ and $2{,}048$
-  sequences, for the mixture of $C=8$ Gaussians, the Fourier kernel, the mixture density network and the neural
-  kernel, against the true Laplace law (dashed). One seed per $n$.
+  \caption{What the kernels learn by EM from $n=128$, $512$ and $2{,}048$ noisy Laplace sequences, for the mixture of
+  $C=8$ Gaussians, the Fourier kernel, the mixture density network and the neural kernel. Each curve is the learned
+  kernel itself, evaluated on the grid after EM, at $a_k=0$: $K(a_{k+1}=\varepsilon\mid a_k=0)$, which for the mixture
+  and the Fourier kernel is the law of $\varepsilon=a_{k+1}-\alpha a_k$. Dashed: the true Laplace law. One seed per $n$.
   \jgb{How are these curves produced, by plugging the final kernel in Eq. 2?}}
   \label{fig:families-main}
 \end{figure*}
